@@ -37,6 +37,9 @@ public record MovimentacaoDto(
 
 public record AjusteRequest(int SaldoContado, string? Motivo, string? Usuario);
 
+public record MovimentacaoManualRequest(
+    string Tipo, int Quantidade, decimal? CustoUnitario, string? Documento, string? Motivo, string? Usuario);
+
 // ---------- Vendas ----------
 
 public record ItemVendaRequest(int PecaId, int Quantidade);
@@ -44,12 +47,41 @@ public record ItemVendaRequest(int PecaId, int Quantidade);
 public record NovaVendaRequest(
     int? ClienteId, string? FormaPagamento, string? Usuario, List<ItemVendaRequest>? Itens, bool Finalizar);
 
+public record CancelarOuDevolverVendaRequest(string? Motivo, string? Usuario);
+
 public record ItemVendaDto(int PecaId, string Codigo, string Descricao, int Quantidade, decimal PrecoUnitario, decimal Subtotal);
 
 public record VendaDto(
-    int Id, StatusVenda Status, DateTime CriadaEm, DateTime? FinalizadaEm, int? ClienteId, string Cliente,
+    int Id, StatusVenda Status, DateTime CriadaEm, DateTime? FinalizadaEm, DateTime? CanceladaOuDevolvidaEm,
+    string? MotivoCancelamentoDevolucao, int? ClienteId, string Cliente,
     string Vendedor, string FormaPagamento, decimal Subtotal, decimal Desconto, decimal Total,
     List<ItemVendaDto> Itens);
+
+// ---------- Clientes e Fornecedores (RF11) ----------
+
+public record ClienteDto(
+    int Id, string Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    decimal DescontoPercentual, bool Ativo)
+{
+    public static ClienteDto De(Cliente c) => new(
+        c.Id, c.Nome, c.Documento, c.Telefone, c.Email, c.Endereco, c.DescontoPercentual, c.Ativo);
+}
+
+public record ClienteRequest(
+    string? Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    decimal DescontoPercentual, bool? Ativo);
+
+public record FornecedorDto(
+    int Id, string Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    int PrazoEntregaDias, bool Ativo)
+{
+    public static FornecedorDto De(Fornecedor f) => new(
+        f.Id, f.Nome, f.Documento, f.Telefone, f.Email, f.Endereco, f.PrazoEntregaDias, f.Ativo);
+}
+
+public record FornecedorRequest(
+    string? Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    int PrazoEntregaDias, bool? Ativo);
 
 // ---------- Reposição / compras ----------
 

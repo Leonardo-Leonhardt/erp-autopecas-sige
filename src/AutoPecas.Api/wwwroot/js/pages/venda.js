@@ -20,7 +20,7 @@ export async function render(ctx) {
     acoes: '<button class="btn" id="limpar">Limpar</button>',
   });
 
-  const clientes = await api.get('/clientes');
+  const clientes = await api.get('/clientes', { ativos: true });
   if (estado.clienteId === null) estado.clienteId = clientes[0]?.id ?? null;
   if (!ctx.ativa()) return;
 
@@ -43,7 +43,7 @@ export async function render(ctx) {
 
       <div class="col" style="flex:1">
         <div class="card">
-          <h3>Cliente</h3>
+          <h3>Cliente <a class="btn link sub" href="#/clientes">+ Gerenciar</a></h3>
           <div class="field">
             <label for="cliente">Cliente</label>
             <select class="input" id="cliente">

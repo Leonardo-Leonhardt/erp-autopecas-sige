@@ -22,6 +22,7 @@ builder.Services.AddScoped<ReposicaoService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UsuarioService>();
+builder.Services.AddScoped<CadastroParceiroService>();
 builder.Services.AddAutenticacao(builder.Configuration);
 
 builder.Services.ConfigureHttpJsonOptions(o =>

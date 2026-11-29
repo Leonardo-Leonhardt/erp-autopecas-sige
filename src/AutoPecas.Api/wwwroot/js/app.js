@@ -8,6 +8,8 @@ import * as estoque from './pages/estoque.js';
 import * as peca from './pages/peca.js';
 import * as movimentacoes from './pages/movimentacoes.js';
 import * as reposicao from './pages/reposicao.js';
+import * as clientes from './pages/clientes.js';
+import * as fornecedores from './pages/fornecedores.js';
 import * as usuarios from './pages/usuarios.js';
 
 // `gestor: true` marca as telas restritas ao perfil Gestor (a API também bloqueia essas rotas).
@@ -19,6 +21,8 @@ const rotas = [
   { padrao: /^estoque\/(\d+)$/, pagina: peca, menu: 'estoque' },
   { padrao: /^movimentacoes$/, pagina: movimentacoes, menu: 'movimentacoes' },
   { padrao: /^reposicao$/, pagina: reposicao, menu: 'reposicao', gestor: true },
+  { padrao: /^clientes$/, pagina: clientes, menu: 'clientes' },
+  { padrao: /^fornecedores$/, pagina: fornecedores, menu: 'fornecedores', gestor: true },
   { padrao: /^usuarios$/, pagina: usuarios, menu: 'usuarios', gestor: true },
 ];
 

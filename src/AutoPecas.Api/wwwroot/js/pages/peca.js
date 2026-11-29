@@ -1,4 +1,4 @@
-// Detalhe da peça: indicadores, cadastro e histórico de movimentações (entradas, saídas, ajustes, reservas).
+// Detalhe da peça: indicadores, cadastro, movimentação manual, ajuste de inventário e histórico.
 import { api } from '../api.js';
 import { esc, formularioModal, linhaMovimentacao, moeda, numero, percentual, tagEstoque, toast } from '../ui.js';
 import { formularioPeca } from './estoque.js';
@@ -16,7 +16,7 @@ export async function render(ctx) {
     titulo: `${esc(p.descricao)} · ${esc(p.marca)} ${tagEstoque(p.status)}`,
     crumb: '<a href="#/estoque">Estoque</a> /',
     acoes: ctx.ehGestor
-      ? '<button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button>'
+      ? '<button class="btn" id="mov-manual">Entrada / Saída manual</button><button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button>'
       : '',
   });
 
@@ -59,6 +59,41 @@ export async function render(ctx) {
     if (await formularioPeca(ctx, p)) ctx.recarregar();
   });
 
+  document.getElementById('mov-manual')?.addEventListener('click', async () => {
+    const ok = await formularioModal({
+      titulo: `Movimentação manual · ${p.codigo}`,
+      confirmar: 'Registrar movimentação',
+      corpo: `
+        <p class="muted">Saldo físico: <b>${p.saldo}</b> · Disponível para saída: <b>${Math.max(0, p.disponivel)}</b>.</p>
+        <div class="grid2">
+          <div class="field"><label for="m-tipo">Tipo de movimentação *</label>
+            <select class="input" id="m-tipo" name="tipo" required>
+              <option value="Entrada">Entrada avulsa (compra/bonificação)</option>
+              <option value="Saida">Saída avulsa (perda/avaria/descarte)</option>
+            </select></div>
+          <div class="field"><label for="m-qtd">Quantidade *</label>
+            <input class="input" id="m-qtd" name="quantidade" type="number" min="1" required value="1"></div>
+          <div class="field"><label for="m-doc">Documento / referência</label>
+            <input class="input" id="m-doc" name="documento" placeholder="NF avulsa, termo de descarte…"></div>
+          <div class="field"><label for="m-custo">Custo unitário (opcional, p/ entrada)</label>
+            <input class="input" id="m-custo" name="custoUnitario" type="number" min="0" step="0.01" placeholder="${p.custoMedio}"></div>
+          <div class="field span2"><label for="m-motivo">Justificativa / motivo *</label>
+            <input class="input" id="m-motivo" name="motivo" required placeholder="Ex.: Peça avariada no transporte, compra emergencial…"></div>
+        </div>`,
+      aoConfirmar: (dados) => api.post(`/pecas/${p.id}/movimentacoes`, {
+        tipo: dados.tipo,
+        quantidade: Number(dados.quantidade),
+        custoUnitario: dados.custoUnitario ? Number(dados.custoUnitario) : null,
+        documento: dados.documento,
+        motivo: dados.motivo,
+      }),
+    });
+    if (ok) {
+      toast('Movimentação manual registrada', 'ok');
+      ctx.recarregar();
+    }
+  });
+
   document.getElementById('ajuste')?.addEventListener('click', async () => {
     const ok = await formularioModal({
       titulo: `Ajuste de inventário · ${p.codigo}`,
@@ -66,7 +101,7 @@ export async function render(ctx) {
       corpo: `
         <p class="muted">Saldo no sistema: <b>${p.saldo}</b>${p.reservado ? ` (${p.reservado} reservada(s))` : ''}. Informe a quantidade contada na prateleira; a diferença fica registrada no histórico.</p>
         <div class="field"><label for="a-saldo">Saldo contado *</label><input class="input" id="a-saldo" name="saldoContado" type="number" min="0" required value="${p.saldo}"></div>
-        <div class="field"><label for="a-motivo">Motivo</label><input class="input" id="a-motivo" name="motivo" placeholder="Divergência física, avaria, extravio…"></div>`,
+        <div class="field"><label for="a-motivo">Justificativa *</label><input class="input" id="a-motivo" name="motivo" required placeholder="Divergência física no inventário, extravio…"></div>`,
       aoConfirmar: (dados) => api.post(`/pecas/${p.id}/ajustes`, {
         saldoContado: Number(dados.saldoContado), motivo: dados.motivo,
       }),

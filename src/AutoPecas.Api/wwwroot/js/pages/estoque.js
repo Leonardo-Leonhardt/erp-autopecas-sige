@@ -106,7 +106,7 @@ export async function render(ctx) {
 
 /** Cadastro (sem `peca`) ou edição de peça. Saldo e custo só são informados no cadastro. */
 export async function formularioPeca(ctx, peca = null) {
-  const fornecedores = await api.get('/fornecedores');
+  const fornecedores = await api.get('/fornecedores', { ativos: true });
   const v = (campo, padrao = '') => esc(peca?.[campo] ?? padrao);
 
   return formularioModal({

@@ -47,12 +47,14 @@ export const TIPO_MOV = {
   Ajuste: { rotulo: 'Ajuste', classe: 't-info' },
   Reserva: { rotulo: 'Reserva', classe: 't-warn' },
   LiberacaoReserva: { rotulo: 'Liberação', classe: 't-mute' },
+  Devolucao: { rotulo: 'Devolução', classe: 't-info' },
 };
 
 export const STATUS_VENDA = {
   Orcamento: { rotulo: 'Orçamento · reservado', classe: 't-warn' },
   Finalizada: { rotulo: 'Finalizada · baixado', classe: 't-ok' },
   Cancelada: { rotulo: 'Cancelada', classe: 't-mute' },
+  Devolvida: { rotulo: 'Devolvida · estornada', classe: 't-info' },
 };
 
 export const STATUS_COMPRA = {

@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using AutoPecas.Api.Data;
 using AutoPecas.Api.Domain;
 using AutoPecas.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +34,8 @@ public static class ApiEndpoints
             s.AtualizarAsync(id, req with { Usuario = user.NomeUsuario() })).RequireAuthorization(Politicas.Gestor);
         pecas.MapPost("/{id:int}/ajustes", (EstoqueService s, int id, AjusteRequest req, ClaimsPrincipal user) =>
             s.AjustarAsync(id, req with { Usuario = user.NomeUsuario() })).RequireAuthorization(Politicas.Gestor);
+        pecas.MapPost("/{id:int}/movimentacoes", (EstoqueService s, int id, MovimentacaoManualRequest req, ClaimsPrincipal user) =>
+            s.MovimentarManualAsync(id, req with { Usuario = user.NomeUsuario() })).RequireAuthorization(Politicas.Gestor);
 
         api.MapGet("/movimentacoes", (EstoqueService s, int? pecaId, TipoMovimentacao? tipo, int? limite) =>
             s.MovimentacoesAsync(pecaId, tipo, Math.Clamp(limite ?? 100, 1, 500)));
@@ -51,8 +52,8 @@ public static class ApiEndpoints
         });
         vendas.MapPost("/{id:int}/finalizar", (VendaService s, int id, ClaimsPrincipal user) =>
             s.FinalizarAsync(id, user.NomeUsuario()));
-        vendas.MapPost("/{id:int}/cancelar", (VendaService s, int id, ClaimsPrincipal user) =>
-            s.CancelarAsync(id, user.NomeUsuario()));
+        vendas.MapPost("/{id:int}/cancelar", (VendaService s, int id, CancelarOuDevolverVendaRequest? req, ClaimsPrincipal user) =>
+            s.CancelarOuDevolverAsync(id, req?.Motivo, user.NomeUsuario()));
 
         // ---------- Reposição e compras (Gestor) ----------
         api.MapGet("/reposicao", (ReposicaoService s) => s.CalcularAsync()).RequireAuthorization(Politicas.Gestor);
@@ -65,10 +66,28 @@ public static class ApiEndpoints
             s.ReceberAsync(id, req with { Usuario = user.NomeUsuario() }));
         compras.MapPost("/{id:int}/cancelar", (ReposicaoService s, int id) => s.CancelarPedidoAsync(id));
 
-        // ---------- Cadastros de apoio ----------
-        api.MapGet("/clientes", (AppDbContext db) => db.Clientes.AsNoTracking().OrderBy(c => c.Id).ToListAsync());
-        api.MapGet("/fornecedores", (AppDbContext db) => db.Fornecedores.AsNoTracking().OrderBy(f => f.Nome).ToListAsync())
-            .RequireAuthorization(Politicas.Gestor);
+        // ---------- Clientes e Fornecedores (RF11) ----------
+        var clientes = api.MapGroup("/clientes");
+        clientes.MapGet("/", (CadastroParceiroService s, string? busca, bool? ativos) =>
+            s.ListarClientesAsync(busca, ativos ?? false));
+        clientes.MapPost("/", async (CadastroParceiroService s, ClienteRequest req) =>
+        {
+            var c = await s.CriarClienteAsync(req);
+            return Results.Created($"/api/clientes/{c.Id}", c);
+        });
+        clientes.MapPut("/{id:int}", (CadastroParceiroService s, int id, ClienteRequest req) =>
+            s.AtualizarClienteAsync(id, req));
+
+        var fornecedores = api.MapGroup("/fornecedores").RequireAuthorization(Politicas.Gestor);
+        fornecedores.MapGet("/", (CadastroParceiroService s, string? busca, bool? ativos) =>
+            s.ListarFornecedoresAsync(busca, ativos ?? false));
+        fornecedores.MapPost("/", async (CadastroParceiroService s, FornecedorRequest req) =>
+        {
+            var f = await s.CriarFornecedorAsync(req);
+            return Results.Created($"/api/fornecedores/{f.Id}", f);
+        });
+        fornecedores.MapPut("/{id:int}", (CadastroParceiroService s, int id, FornecedorRequest req) =>
+            s.AtualizarFornecedorAsync(id, req));
     }
 
     /// <summary>Converte erros de regra de negócio e de concorrência em respostas JSON legíveis pelo frontend.</summary>
