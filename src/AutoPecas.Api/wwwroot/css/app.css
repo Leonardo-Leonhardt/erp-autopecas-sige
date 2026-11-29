@@ -39,7 +39,9 @@ button, input, select, textarea { font: inherit; color: inherit }
 .crumb a:hover { text-decoration: underline }
 .spacer { flex: 1 }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap }
-.menu-toggle { display: none }
+/* O botão ☰ aparece sempre: no computador recolhe o menu; no celular abre/fecha a gaveta. */
+.app.menu-recolhido .side { display: none }
+.menu-fundo { display: none }
 .content { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; flex: 1 }
 
 /* ---------- componentes ---------- */
@@ -160,7 +162,9 @@ dialog .botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top:
 @media (max-width: 760px) {
   .side { position: fixed; left: 0; z-index: 20; transform: translateX(-100%); transition: transform .2s }
   .side.aberto { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, .4) }
-  .menu-toggle { display: inline-flex }
+  .app.menu-recolhido .side { display: flex }
+  .side.aberto ~ .menu-fundo { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(20, 24, 31, .45) }
+
   .top { padding: 10px 16px }
   .content { padding: 16px }
   .grid4, .grid2 { grid-template-columns: 1fr }

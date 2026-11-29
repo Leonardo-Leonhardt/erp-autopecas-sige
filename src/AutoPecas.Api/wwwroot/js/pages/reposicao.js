@@ -12,7 +12,6 @@ export async function render(ctx) {
 
   ctx.cabecalho({
     titulo: 'Reposição',
-    crumb: `calculado a partir das vendas dos últimos ${janelaDias} dias`,
     acoes: '<button class="btn primary" id="gerar"></button>',
   });
 

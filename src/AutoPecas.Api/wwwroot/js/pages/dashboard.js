@@ -9,7 +9,7 @@ export async function render(ctx) {
   const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
   ctx.cabecalho({
     titulo: 'Dashboard',
-    crumb: `Hoje, ${hoje} · atualiza a cada 30 s`,
+    crumb: `Hoje, ${hoje}`,
     acoes: '<a class="btn primary" href="#/venda">+ Nova venda</a>',
   });
 

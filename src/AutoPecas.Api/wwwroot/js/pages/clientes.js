@@ -5,7 +5,6 @@ import { esc, formularioModal, percentual, toast } from '../ui.js';
 export async function render(ctx) {
   ctx.cabecalho({
     titulo: 'Clientes',
-    crumb: 'cadastro de clientes e oficinas parceiras com desconto automático no PDV',
     acoes: '<button class="btn primary" id="novo-cliente">+ Novo cliente</button>',
   });
 

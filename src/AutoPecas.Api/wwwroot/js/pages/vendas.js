@@ -15,7 +15,6 @@ export async function render(ctx) {
   const filtro = ctx.query.get('status') ?? '';
   ctx.cabecalho({
     titulo: 'Vendas e orçamentos',
-    crumb: 'orçamentos reservam peças por tempo limitado; devoluções estornam automaticamente ao estoque',
     acoes: '<a class="btn primary" href="#/venda">+ Nova venda</a>',
   });
 

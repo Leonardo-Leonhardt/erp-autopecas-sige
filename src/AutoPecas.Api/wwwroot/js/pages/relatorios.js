@@ -24,7 +24,6 @@ export async function render(ctx) {
 
   ctx.cabecalho({
     titulo: 'Relatórios',
-    crumb: 'valores líquidos: já descontam devoluções e cancelamentos',
     acoes: '<button class="btn" id="imprimir">Imprimir</button>',
   });
   document.getElementById('imprimir').addEventListener('click', () => window.print());

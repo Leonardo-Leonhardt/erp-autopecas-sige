@@ -5,7 +5,6 @@ import { esc, formularioModal, toast } from '../ui.js';
 export async function render(ctx) {
   ctx.cabecalho({
     titulo: 'Fornecedores',
-    crumb: 'cadastro de fornecedores e prazos de entrega usados no cálculo de reposição',
     acoes: '<button class="btn primary" id="novo-fornecedor">+ Novo fornecedor</button>',
   });
 

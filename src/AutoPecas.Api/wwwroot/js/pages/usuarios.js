@@ -45,7 +45,6 @@ const campoSenha = (rotulo) => `
 export async function render(ctx) {
   ctx.cabecalho({
     titulo: 'Usuários e acessos',
-    crumb: 'o gestor administra tudo; o vendedor opera vendas e consulta o estoque',
     acoes: '<button class="btn primary" id="novo-usuario">+ Novo usuário</button>',
   });
 

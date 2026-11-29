@@ -20,7 +20,6 @@ const estado = {
 export async function render(ctx) {
   ctx.cabecalho({
     titulo: 'Nova venda',
-    crumb: 'rascunho · o estoque só muda ao salvar ou finalizar',
     acoes: '<button class="btn" id="limpar">Limpar</button>',
   });
 

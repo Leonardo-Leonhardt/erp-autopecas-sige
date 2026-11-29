@@ -16,7 +16,6 @@ export async function render(ctx) {
 
   ctx.cabecalho({
     titulo: 'Movimentações',
-    crumb: 'toda alteração de saldo ou reserva gera um lançamento',
   });
 
   const [movimentacoes, usuarios] = await Promise.all([
