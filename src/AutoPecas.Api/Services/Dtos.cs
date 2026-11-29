@@ -37,6 +37,9 @@ public record MovimentacaoDto(
 
 public record AjusteRequest(int SaldoContado, string? Motivo, string? Usuario);
 
+public record MovimentacaoManualRequest(
+    string Tipo, int Quantidade, decimal? CustoUnitario, string? Documento, string? Motivo, string? Usuario);
+
 // ---------- Vendas ----------
 
 public record ItemVendaRequest(int PecaId, int Quantidade);
@@ -44,14 +47,41 @@ public record ItemVendaRequest(int PecaId, int Quantidade);
 public record NovaVendaRequest(
     int? ClienteId, string? FormaPagamento, string? Usuario, List<ItemVendaRequest>? Itens, bool Finalizar);
 
-public record AcaoUsuarioRequest(string? Usuario);
+public record CancelarOuDevolverVendaRequest(string? Motivo, string? Usuario);
 
 public record ItemVendaDto(int PecaId, string Codigo, string Descricao, int Quantidade, decimal PrecoUnitario, decimal Subtotal);
 
 public record VendaDto(
-    int Id, StatusVenda Status, DateTime CriadaEm, DateTime? FinalizadaEm, int? ClienteId, string Cliente,
+    int Id, StatusVenda Status, DateTime CriadaEm, DateTime? FinalizadaEm, DateTime? CanceladaOuDevolvidaEm,
+    string? MotivoCancelamentoDevolucao, int? ClienteId, string Cliente,
     string Vendedor, string FormaPagamento, decimal Subtotal, decimal Desconto, decimal Total,
     List<ItemVendaDto> Itens);
+
+// ---------- Clientes e Fornecedores (RF11) ----------
+
+public record ClienteDto(
+    int Id, string Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    decimal DescontoPercentual, bool Ativo)
+{
+    public static ClienteDto De(Cliente c) => new(
+        c.Id, c.Nome, c.Documento, c.Telefone, c.Email, c.Endereco, c.DescontoPercentual, c.Ativo);
+}
+
+public record ClienteRequest(
+    string? Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    decimal DescontoPercentual, bool? Ativo);
+
+public record FornecedorDto(
+    int Id, string Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    int PrazoEntregaDias, bool Ativo)
+{
+    public static FornecedorDto De(Fornecedor f) => new(
+        f.Id, f.Nome, f.Documento, f.Telefone, f.Email, f.Endereco, f.PrazoEntregaDias, f.Ativo);
+}
+
+public record FornecedorRequest(
+    string? Nome, string? Documento, string? Telefone, string? Email, string? Endereco,
+    int PrazoEntregaDias, bool? Ativo);
 
 // ---------- Reposição / compras ----------
 
@@ -84,3 +114,29 @@ public record DashboardDto(
     decimal VendasHoje, int QtdVendasHoje, decimal VendasOntem, decimal ValorEmEstoque, int SkusAtivos,
     int Rupturas, int AbaixoMinimo, int SemGiro, decimal CapitalParado, int OrcamentosAbertos,
     List<SerieDiaDto> UltimosDias, List<VendaDto> UltimasVendas, List<AlertaDto> Alertas);
+
+// ---------- Acesso (login e gestão de usuários) ----------
+
+public record LoginRequest(string? Login, string? Senha);
+
+public record TrocarSenhaRequest(string? SenhaAtual, string? NovaSenha);
+
+public record UsuarioLogadoDto(int Id, string Nome, string Login, PerfilUsuario Perfil, bool TrocarSenha)
+{
+    public static UsuarioLogadoDto De(Usuario u) => new(u.Id, u.Nome, u.Login, u.Perfil, u.TrocarSenha);
+}
+
+public record UsuarioDto(
+    int Id, string Nome, string Login, PerfilUsuario Perfil, bool Ativo, bool TrocarSenha,
+    DateTime? UltimoAcesso, bool Bloqueado)
+{
+    public static UsuarioDto De(Usuario u, DateTime agora) => new(
+        u.Id, u.Nome, u.Login, u.Perfil, u.Ativo, u.TrocarSenha, u.UltimoAcesso,
+        u.BloqueadoAte is DateTime ate && ate > agora);
+}
+
+public record NovoUsuarioRequest(string? Nome, string? Login, PerfilUsuario Perfil, string? Senha);
+
+public record AtualizarUsuarioRequest(string? Nome, PerfilUsuario Perfil, bool Ativo);
+
+public record RedefinirSenhaRequest(string? NovaSenha);

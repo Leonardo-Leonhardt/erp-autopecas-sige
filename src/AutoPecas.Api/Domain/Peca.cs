@@ -97,6 +97,37 @@ public class Peca
         Versao++;
     }
 
+    /// <summary>Entrada manual avulsa (ex.: bonificação, compra avulsa). Recalcula custo médio se informado.</summary>
+    public void RegistrarEntradaManual(int quantidade, decimal? custoUnitario = null)
+    {
+        ValidarQuantidade(quantidade);
+        if (custoUnitario is decimal custo && custo > 0)
+        {
+            CustoMedio = Saldo > 0
+                ? Math.Round((Saldo * CustoMedio + quantidade * custo) / (Saldo + quantidade), 2)
+                : custo;
+        }
+        Saldo += quantidade;
+        Versao++;
+    }
+
+    /// <summary>Saída manual avulsa (ex.: perda, avaria, descarte, uso interno).</summary>
+    public void RegistrarSaidaManual(int quantidade)
+    {
+        ValidarQuantidade(quantidade);
+        GarantirDisponivel(quantidade);
+        Saldo -= quantidade;
+        Versao++;
+    }
+
+    /// <summary>Estorno de venda cancelada ou devolvida ao estoque.</summary>
+    public void EstornarDevolucao(int quantidade)
+    {
+        ValidarQuantidade(quantidade);
+        Saldo += quantidade;
+        Versao++;
+    }
+
     /// <summary>Ajuste de inventário: o saldo passa a ser o contado. Retorna a diferença aplicada.</summary>
     public int AjustarPara(int saldoContado)
     {

@@ -103,17 +103,61 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         return await ObterAsync(id);
     }
 
+    public async Task<PecaDto> MovimentarManualAsync(int id, MovimentacaoManualRequest req)
+    {
+        var peca = await db.Pecas.FindAsync(id) ?? throw RegraNegocioException.NaoEncontrado("Peça não encontrada.");
+        if (req.Quantidade <= 0)
+            throw new RegraNegocioException("A quantidade da movimentação deve ser maior que zero.");
+        if (string.IsNullOrWhiteSpace(req.Motivo))
+            throw new RegraNegocioException("Informe a justificativa/motivo da movimentação manual.");
+
+        var tipoNorm = (req.Tipo ?? "").Trim().ToLowerInvariant();
+        var agora = DateTime.Now;
+        var usuario = VendaService.Usuario(req.Usuario);
+        var doc = string.IsNullOrWhiteSpace(req.Documento) ? "Movimentação manual" : req.Documento.Trim();
+        var desc = req.Motivo.Trim();
+
+        if (tipoNorm is "entrada")
+        {
+            if (req.CustoUnitario is decimal c && c < 0)
+                throw new RegraNegocioException("O custo unitário não pode ser negativo.");
+            peca.RegistrarEntradaManual(req.Quantidade, req.CustoUnitario);
+            db.Movimentacoes.Add(new Movimentacao
+            {
+                Peca = peca, Tipo = TipoMovimentacao.Entrada, Quantidade = req.Quantidade, SaldoApos = peca.Saldo,
+                Documento = doc, Descricao = desc, Usuario = usuario, Data = agora,
+            });
+        }
+        else if (tipoNorm is "saida" or "saída")
+        {
+            peca.RegistrarSaidaManual(req.Quantidade);
+            db.Movimentacoes.Add(new Movimentacao
+            {
+                Peca = peca, Tipo = TipoMovimentacao.Saida, Quantidade = -req.Quantidade, SaldoApos = peca.Saldo,
+                Documento = doc, Descricao = desc, Usuario = usuario, Data = agora,
+            });
+        }
+        else
+        {
+            throw new RegraNegocioException("Tipo de movimentação inválido. Informe Entrada ou Saida.");
+        }
+
+        await db.SaveChangesAsync();
+        return await ObterAsync(id);
+    }
+
     public async Task<PecaDto> AjustarAsync(int id, AjusteRequest req)
     {
         var peca = await db.Pecas.FindAsync(id) ?? throw RegraNegocioException.NaoEncontrado("Peça não encontrada.");
         var diferenca = peca.AjustarPara(req.SaldoContado);
         if (diferenca == 0) throw new RegraNegocioException("O saldo contado é igual ao do sistema; nada a ajustar.");
+        if (string.IsNullOrWhiteSpace(req.Motivo)) throw new RegraNegocioException("Informe a justificativa do ajuste de inventário.");
 
         db.Movimentacoes.Add(new Movimentacao
         {
             Peca = peca, Tipo = TipoMovimentacao.Ajuste, Quantidade = diferenca, SaldoApos = peca.Saldo,
             Documento = "Inventário",
-            Descricao = string.IsNullOrWhiteSpace(req.Motivo) ? "Divergência física" : req.Motivo.Trim(),
+            Descricao = req.Motivo.Trim(),
             Usuario = VendaService.Usuario(req.Usuario), Data = DateTime.Now,
         });
         await db.SaveChangesAsync();

@@ -20,6 +20,10 @@ builder.Services.AddScoped<VendaService>();
 builder.Services.AddScoped<EstoqueService>();
 builder.Services.AddScoped<ReposicaoService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UsuarioService>();
+builder.Services.AddScoped<CadastroParceiroService>();
+builder.Services.AddAutenticacao(builder.Configuration);
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -31,11 +35,22 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
     DadosIniciais.Popular(db);
+    UsuariosIniciais.Popular(db, app.Configuration, app.Environment, app.Logger);
+}
+
+// Com Seguranca:ExigirHttps=true (produção), força HTTPS e marca o cookie de sessão como Secure.
+if (app.Configuration.GetValue<bool>("Seguranca:ExigirHttps"))
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseTratamentoDeErros();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseExigirTrocaDeSenha();
+app.UseAuthorization();
 app.MapApi();
 
 app.Run();

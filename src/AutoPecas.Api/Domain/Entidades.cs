@@ -4,7 +4,12 @@ public class Fornecedor
 {
     public int Id { get; set; }
     public string Nome { get; set; } = "";
+    public string? Documento { get; set; }
+    public string? Telefone { get; set; }
+    public string? Email { get; set; }
+    public string? Endereco { get; set; }
     public int PrazoEntregaDias { get; set; }
+    public bool Ativo { get; set; } = true;
 }
 
 public class Cliente
@@ -12,12 +17,16 @@ public class Cliente
     public int Id { get; set; }
     public string Nome { get; set; } = "";
     public string? Documento { get; set; }
+    public string? Telefone { get; set; }
+    public string? Email { get; set; }
+    public string? Endereco { get; set; }
 
     /// <summary>Desconto padrão do cliente (ex.: oficina parceira 5%).</summary>
     public decimal DescontoPercentual { get; set; }
+    public bool Ativo { get; set; } = true;
 }
 
-public enum StatusVenda { Orcamento, Finalizada, Cancelada }
+public enum StatusVenda { Orcamento, Finalizada, Cancelada, Devolvida }
 
 public class Venda
 {
@@ -29,6 +38,8 @@ public class Venda
     public string Vendedor { get; set; } = "";
     public DateTime CriadaEm { get; set; }
     public DateTime? FinalizadaEm { get; set; }
+    public DateTime? CanceladaOuDevolvidaEm { get; set; }
+    public string? MotivoCancelamentoDevolucao { get; set; }
     public decimal DescontoPercentual { get; set; }
     public decimal Subtotal { get; set; }
     public decimal Desconto { get; set; }
@@ -81,7 +92,7 @@ public class ItemCompra
     public decimal CustoUnitario { get; set; }
 }
 
-public enum TipoMovimentacao { Entrada, Saida, Ajuste, Reserva, LiberacaoReserva }
+public enum TipoMovimentacao { Entrada, Saida, Ajuste, Reserva, LiberacaoReserva, Devolucao }
 
 /// <summary>
 /// Lançamento no histórico de estoque. Toda alteração de saldo ou de reserva gera uma linha,

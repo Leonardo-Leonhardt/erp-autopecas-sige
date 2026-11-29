@@ -57,9 +57,9 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
 
 | Camada | Tecnologia |
 |---|---|
-| **Backend** | *.Net / C#* |
-| **Frontend** | *HTML/CSS/JS* |
-| **Banco de Dados** | *MySQL* |
+| **Backend** | .NET 8 (C# / Minimal API) |
+| **Frontend** | HTML5, CSS3 e JavaScript puro (SPA estática servida via `wwwroot/`) |
+| **Banco de Dados** | Entity Framework Core (Banco em Memória para testes ou MySQL via Pomelo) |
 | **Modelagem de Processos** | Camunda / Bizagi (BPMN) |
 
 ---
@@ -69,7 +69,7 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
 ### Pré-requisitos
 
 - [Git](https://git-scm.com/)
-- [.NET SDK](https://dotnet.microsoft.com/download)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ### Passo a passo
 
@@ -83,16 +83,16 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
    cd erp-autopecas-sige/src/AutoPecas.Api
    ```
 
-3. Inicie a aplicação (o `dotnet run` já restaura as dependências):
+3. Inicie a aplicação (o `dotnet run` restaura as dependências automaticamente):
    ```bash
    dotnet run
    ```
 
-4. Abra **http://localhost:5080** no navegador.
+4. Abra **http://localhost:5080** no navegador (porta padrão configurada em `Properties/launchSettings.json`).
 
-Sem configuração, a aplicação usa um **banco em memória** com dados de demonstração (catálogo do protótipo e ~90 dias de histórico de vendas). Os dados são recriados a cada execução.
+Sem configuração adicional, a aplicação utiliza um **banco em memória** populado com dados de demonstração (catálogo inicial e ~90 dias de histórico de vendas). Os dados são recriados a cada execução.
 
-Para usar o **MySQL**, informe a string de conexão em `src/AutoPecas.Api/appsettings.json` (ou na variável de ambiente `ConnectionStrings__MySql`):
+Para persistir os dados em **MySQL**, informe a string de conexão em `src/AutoPecas.Api/appsettings.json` (ou via variável de ambiente `ConnectionStrings__MySql`):
 
 ```json
 "ConnectionStrings": {
@@ -100,24 +100,47 @@ Para usar o **MySQL**, informe a string de conexão em `src/AutoPecas.Api/appset
 }
 ```
 
-As tabelas são criadas automaticamente na primeira execução (`EnsureCreated`) e os dados de demonstração só são inseridos se o banco estiver vazio.
+As tabelas são criadas automaticamente na primeira execução (`EnsureCreated`) e os dados de demonstração são inseridos apenas se o banco estiver vazio.
+
+### Login e perfis de acesso
+
+O sistema exige autenticação. Em ambiente de **Development** (padrão do `dotnet run`), são criados três usuários de demonstração, todos com a senha `Autopecas@2026`:
+
+| Login | Nome | Perfil |
+|---|---|---|
+| `roberto` | Roberto G. | Gestor |
+| `juliana` | Juliana S. | Vendedor |
+| `carlos` | Carlos M. | Vendedor |
+
+- **Gestor**: acesso total (dashboard gerencial, cadastro e ajuste de estoque, reposição e compras, clientes, fornecedores e gestão de usuários).
+- **Vendedor**: emissão de vendas e orçamentos, consulta de estoque, clientes e histórico de movimentações.
+
+Fora de `Development`, ou para definir uma senha inicial personalizada, configure `Acesso:SenhaInicial` (variável de ambiente `Acesso__SenhaInicial`). Caso não seja informada fora de `Development`, uma senha provisória aleatória é gerada e exibida **uma única vez** no log de inicialização, exigindo troca no primeiro login.
+
+Em produção, publique a aplicação atrás de HTTPS e ative `Seguranca:ExigirHttps` (`true`) para que o cookie de sessão utilize a flag `Secure` e requisições HTTP sejam redirecionadas para HTTPS.
+
+> **Nota sobre MySQL:** o método `EnsureCreated` não atualiza esquemas de bancos já existentes. Caso utilize um banco criado em versões anteriores do projeto, recrie o esquema (`DROP DATABASE autopecas;`) antes de subir a aplicação novamente.
 
 ---
 
 ## Estrutura do Repositório
 
-```
+```text
 erp-autopecas-sige/
 ├── docs/
-│   ├── artigo/       # Texto do artigo
+│   ├── artigo/
 │   │   └── TI Sistemas Integrados de Gestão Empresarial.pdf
-│   └── diagramas/    # Diagramas UML, BPMN e casos de uso [a fazer]
-│   └── imagens/      # Imagens do projeto
+│   └── imagens/          # Capturas de tela das interfaces
 ├── prototipo/
 │   └── prototipo-estoque-autopecas.html  # Protótipo estático original das telas
 ├── src/
-│   └── AutoPecas.Api/    # Aplicação (.NET 8 Minimal API + frontend em wwwroot/)
-├── tests/            # Testes automatizados
+│   └── AutoPecas.Api/    # Aplicação principal (.NET 8 Minimal API + frontend em wwwroot/)
+│       ├── Data/         # Contexto EF Core e cargas de dados iniciais
+│       ├── Domain/       # Entidades e regras de negócio
+│       ├── Endpoints/    # Rotas da API e autenticação
+│       ├── Services/     # Serviços de estoque, vendas, reposição, dashboard e usuários
+│       └── wwwroot/      # Interface web (HTML, CSS e módulos JS)
+├── tests/                # Estrutura reservada para testes automatizados
 └── README.md
 ```
 
@@ -125,9 +148,8 @@ erp-autopecas-sige/
 
 ## Documentação
 
-O texto do trabalho acadêmico estará disponível em [`docs/artigo/TI_SIGE.pdf`](docs/artigo/TI_SIGE.pdf).
-
-Diagramas UML, BPMN e casos de uso ficarão em [`docs/diagramas/`](docs/diagramas/). [a fazer]
+- **Artigo Acadêmico:** [`docs/artigo/TI Sistemas Integrados de Gestão Empresarial.pdf`](docs/artigo/TI%20Sistemas%20Integrados%20de%20Gestão%20Empresarial.pdf)
+- **Documentação Técnica da API e Arquitetura:** [`src/README.md`](src/README.md)
 
 ---
 
@@ -183,13 +205,13 @@ Os requisitos não funcionais definem atributos de qualidade, aspectos arquitetu
 
 | Reposição | Vendas |
 |---|---|
-| ![Reposição](docs/imagens/Reposição.png) | ![Vendas](docs/imagens/Vendas.png) | 
+| ![Reposição](docs/imagens/Reposição.png) | ![Vendas](docs/imagens/Vendas.png) |
 
 ---
 
 ## Status do Projeto
 
-Em desenvolvimento.
+Funcionalidades principais implementadas (autenticação com perfis de acesso, gestão de estoque e movimentações, fluxo de vendas com reserva/baixa automática, reposição, cadastros de clientes/fornecedores e dashboard gerencial).
 
 ---
 

@@ -1,5 +1,6 @@
-// Roteador da SPA (hash) e contexto compartilhado entre as telas.
-import { esc, toast } from './ui.js';
+// Roteador da SPA (hash), sessão do usuário e contexto compartilhado entre as telas.
+import { api } from './api.js';
+import { esc, formularioModal, toast } from './ui.js';
 import * as dashboard from './pages/dashboard.js';
 import * as venda from './pages/venda.js';
 import * as vendas from './pages/vendas.js';
@@ -7,55 +8,53 @@ import * as estoque from './pages/estoque.js';
 import * as peca from './pages/peca.js';
 import * as movimentacoes from './pages/movimentacoes.js';
 import * as reposicao from './pages/reposicao.js';
+import * as clientes from './pages/clientes.js';
+import * as fornecedores from './pages/fornecedores.js';
+import * as usuarios from './pages/usuarios.js';
 
+// `gestor: true` marca as telas restritas ao perfil Gestor (a API também bloqueia essas rotas).
 const rotas = [
-  { padrao: /^dashboard$/, pagina: dashboard, menu: 'dashboard' },
+  { padrao: /^dashboard$/, pagina: dashboard, menu: 'dashboard', gestor: true },
   { padrao: /^venda$/, pagina: venda, menu: 'venda' },
   { padrao: /^vendas$/, pagina: vendas, menu: 'vendas' },
   { padrao: /^estoque$/, pagina: estoque, menu: 'estoque' },
   { padrao: /^estoque\/(\d+)$/, pagina: peca, menu: 'estoque' },
   { padrao: /^movimentacoes$/, pagina: movimentacoes, menu: 'movimentacoes' },
-  { padrao: /^reposicao$/, pagina: reposicao, menu: 'reposicao' },
+  { padrao: /^reposicao$/, pagina: reposicao, menu: 'reposicao', gestor: true },
+  { padrao: /^clientes$/, pagina: clientes, menu: 'clientes' },
+  { padrao: /^fornecedores$/, pagina: fornecedores, menu: 'fornecedores', gestor: true },
+  { padrao: /^usuarios$/, pagina: usuarios, menu: 'usuarios', gestor: true },
 ];
 
-let view = document.getElementById('view');
-const seletorUsuario = document.getElementById('usuario');
+const $ = (id) => document.getElementById(id);
+let view = $('view');
 let limparPaginaAtual = null;
 let navegacao = 0;
 
-const USUARIO_KEY = 'autopecas.usuario';
-try {
-  const salvo = localStorage.getItem(USUARIO_KEY);
-  if (salvo) seletorUsuario.value = salvo;
-} catch { /* armazenamento indisponível: segue com o padrão */ }
-
-function atualizarUsuario() {
-  const opcao = seletorUsuario.selectedOptions[0];
-  document.getElementById('papel').textContent = opcao.dataset.papel;
-  document.getElementById('avatar').textContent = opcao.value.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
-  try { localStorage.setItem(USUARIO_KEY, opcao.value); } catch { /* ignora */ }
-}
-seletorUsuario.addEventListener('change', atualizarUsuario);
-atualizarUsuario();
+/** Usuário logado: { id, nome, login, perfil, trocarSenha } ou null quando ninguém entrou. */
+let sessao = null;
+const ehGestor = () => sessao?.perfil === 'Gestor';
+const rotaInicial = () => (ehGestor() ? 'dashboard' : 'venda');
 
 function cabecalho({ titulo, crumb = '', acoes = '' }) {
-  document.getElementById('titulo').innerHTML = titulo;
-  document.getElementById('crumb').innerHTML = crumb;
-  document.getElementById('acoes').innerHTML = acoes;
-  document.title = `${document.getElementById('titulo').textContent} · AutoPeças Gestão`;
+  $('titulo').innerHTML = titulo;
+  $('crumb').innerHTML = crumb;
+  $('acoes').innerHTML = acoes;
+  document.title = `${$('titulo').textContent} · AutoPeças Gestão`;
 }
 
 async function renderizar() {
+  if (!sessao) return;
   const [caminhoBruto, busca = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  const caminho = caminhoBruto || 'dashboard';
+  const caminho = caminhoBruto || rotaInicial();
   const id = ++navegacao;
   const rota = rotas.find((r) => r.padrao.test(caminho));
-  if (!rota) { location.hash = '#/dashboard'; return; }
+  if (!rota || (rota.gestor && !ehGestor())) { location.hash = `#/${rotaInicial()}`; return; }
 
   limparPaginaAtual?.();
   limparPaginaAtual = null;
   document.querySelectorAll('.nav').forEach((n) => n.classList.toggle('active', n.dataset.rota === rota.menu));
-  document.getElementById('menu').classList.remove('aberto');
+  $('menu').classList.remove('aberto');
   // Troca o elemento da tela para descartar os event listeners da página anterior.
   const novaView = view.cloneNode(false);
   view.replaceWith(novaView);
@@ -66,7 +65,8 @@ async function renderizar() {
     view,
     params: caminho.match(rota.padrao).slice(1),
     query: new URLSearchParams(busca),
-    usuario: () => seletorUsuario.value,
+    sessao,
+    ehGestor: ehGestor(),
     cabecalho,
     // Evita que uma tela lenta sobrescreva a tela para a qual o usuário já navegou.
     ativa: () => id === navegacao,
@@ -78,7 +78,7 @@ async function renderizar() {
     if (ctx.ativa()) limparPaginaAtual = limpar ?? null;
     else limpar?.();
   } catch (erro) {
-    if (!ctx.ativa()) return;
+    if (!ctx.ativa() || !sessao) return;
     cabecalho({ titulo: 'Erro' });
     view.innerHTML = `<div class="card vazio">Não foi possível carregar esta tela.<br><span class="c-danger">${esc(erro.message)}</span><br><br><button class="btn" id="tentar">Tentar novamente</button></div>`;
     view.querySelector('#tentar').onclick = renderizar;
@@ -86,9 +86,123 @@ async function renderizar() {
   }
 }
 
-document.getElementById('menu-toggle').addEventListener('click', () => {
-  document.getElementById('menu').classList.toggle('aberto');
+// ---------- sessão: login, logout e troca de senha ----------
+
+const iniciais = (nome) => nome.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+
+function mostrarLogin(mensagem = '') {
+  sessao = null;
+  navegacao++; // descarta qualquer tela que ainda esteja carregando
+  limparPaginaAtual?.();
+  limparPaginaAtual = null;
+  view.innerHTML = ''; // não deixa dados do usuário anterior no DOM
+  if ($('modal').open) $('modal').close();
+  $('app').hidden = true;
+  $('login').hidden = false;
+  document.title = 'Entrar · AutoPeças Gestão';
+  const erro = $('erro-login');
+  erro.textContent = mensagem;
+  erro.hidden = !mensagem;
+  $('form-login').reset();
+  $('l-login').focus();
+}
+
+async function entrar(usuario) {
+  sessao = usuario;
+  $('login').hidden = true;
+  $('app').hidden = false;
+  $('nome-usuario').textContent = usuario.nome;
+  $('papel').textContent = usuario.perfil;
+  $('avatar').textContent = iniciais(usuario.nome);
+  document.querySelectorAll('[data-gestor]').forEach((el) => { el.hidden = !ehGestor(); });
+
+  if (usuario.trocarSenha) {
+    // Senha provisória: sem trocar não há acesso. Cancelar equivale a sair.
+    const atualizado = await modalTrocarSenha({ obrigatoria: true });
+    if (!atualizado) { await sair(); return; }
+    sessao = atualizado;
+    toast('Senha definida. Bem-vindo(a)!', 'ok');
+  }
+  renderizar();
+}
+
+async function sair() {
+  try { await api.post('/auth/logout'); } catch { /* a sessão já estava encerrada */ }
+  location.hash = '';
+  mostrarLogin();
+}
+
+function modalTrocarSenha({ obrigatoria = false } = {}) {
+  return formularioModal({
+    titulo: obrigatoria ? 'Defina uma nova senha' : 'Alterar senha',
+    confirmar: 'Salvar senha',
+    rotuloCancelar: obrigatoria ? 'Sair' : 'Cancelar',
+    corpo: `
+      ${obrigatoria ? '<p class="muted">Você está usando uma senha provisória. Escolha uma senha pessoal para continuar.</p>' : ''}
+      <div class="field"><label for="s-atual">Senha atual *</label>
+        <input class="input" id="s-atual" name="senhaAtual" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="s-nova">Nova senha *</label>
+        <input class="input" id="s-nova" name="novaSenha" type="password" autocomplete="new-password" minlength="8" required>
+        <small class="muted">Mínimo de 8 caracteres, com letras e números.</small></div>
+      <div class="field"><label for="s-conf">Confirmar nova senha *</label>
+        <input class="input" id="s-conf" name="confirmacao" type="password" autocomplete="new-password" required></div>`,
+    aoConfirmar: async (dados) => {
+      if (dados.novaSenha !== dados.confirmacao) throw new Error('A confirmação não confere com a nova senha.');
+      return api.post('/auth/senha', { senhaAtual: dados.senhaAtual, novaSenha: dados.novaSenha });
+    },
+  });
+}
+
+$('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const botao = form.querySelector('[type=submit]');
+  const erro = $('erro-login');
+  erro.hidden = true;
+  botao.disabled = true;
+  try {
+    const usuario = await api.post('/auth/login', {
+      login: form.elements.login.value,
+      senha: form.elements.senha.value,
+    });
+    form.reset();
+    await entrar(usuario);
+  } catch (falha) {
+    erro.textContent = falha.message;
+    erro.hidden = false;
+    form.elements.senha.value = '';
+    form.elements.senha.focus();
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+$('sair').addEventListener('click', sair);
+
+$('alterar-senha').addEventListener('click', async () => {
+  const atualizado = await modalTrocarSenha();
+  if (atualizado) {
+    sessao = atualizado;
+    toast('Senha alterada', 'ok');
+  }
+});
+
+// Qualquer 401 fora do login significa que a sessão acabou (expirou, usuário desativado ou senha trocada).
+window.addEventListener('sessao-expirada', () => {
+  if (sessao) mostrarLogin('Sua sessão expirou. Entre novamente.');
+});
+
+$('menu-toggle').addEventListener('click', () => {
+  $('menu').classList.toggle('aberto');
 });
 
 window.addEventListener('hashchange', renderizar);
-renderizar();
+
+// Início: retoma a sessão se o cookie ainda for válido; senão, mostra o login.
+(async () => {
+  try {
+    await entrar(await api.get('/auth/me'));
+  } catch {
+    mostrarLogin();
+  }
+})();

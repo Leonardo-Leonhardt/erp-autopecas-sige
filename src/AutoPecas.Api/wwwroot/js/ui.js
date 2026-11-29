@@ -47,12 +47,14 @@ export const TIPO_MOV = {
   Ajuste: { rotulo: 'Ajuste', classe: 't-info' },
   Reserva: { rotulo: 'Reserva', classe: 't-warn' },
   LiberacaoReserva: { rotulo: 'Liberação', classe: 't-mute' },
+  Devolucao: { rotulo: 'Devolução', classe: 't-info' },
 };
 
 export const STATUS_VENDA = {
   Orcamento: { rotulo: 'Orçamento · reservado', classe: 't-warn' },
   Finalizada: { rotulo: 'Finalizada · baixado', classe: 't-ok' },
   Cancelada: { rotulo: 'Cancelada', classe: 't-mute' },
+  Devolvida: { rotulo: 'Devolvida · estornada', classe: 't-info' },
 };
 
 export const STATUS_COMPRA = {
@@ -103,14 +105,14 @@ export function toast(mensagem, tipo = '') {
  * Abre um formulário em modal. `aoConfirmar` recebe os campos (FormData → objeto) e pode lançar erro,
  * que é mostrado sem fechar o modal. Resolve com o retorno de `aoConfirmar`, ou null se cancelado.
  */
-export function formularioModal({ titulo, corpo, confirmar = 'Salvar', aoConfirmar }) {
+export function formularioModal({ titulo, corpo, confirmar = 'Salvar', rotuloCancelar = 'Cancelar', aoConfirmar }) {
   const dialog = document.getElementById('modal');
   dialog.innerHTML = `
     <form method="dialog" novalidate>
       <h2>${esc(titulo)}</h2>
       ${corpo}
       <div class="botoes">
-        <button type="button" class="btn" data-cancelar>Cancelar</button>
+        <button type="button" class="btn" data-cancelar>${esc(rotuloCancelar)}</button>
         <button type="submit" class="btn primary">${esc(confirmar)}</button>
       </div>
     </form>`;

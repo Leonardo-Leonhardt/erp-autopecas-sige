@@ -6,7 +6,8 @@ namespace AutoPecas.Api.Services;
 
 /// <summary>
 /// Processamento de vendas integrado ao estoque:
-/// orçamento salvo → reserva as peças; venda finalizada → baixa automática do saldo.
+/// orçamento salvo → reserva as peças; venda finalizada → baixa automática do saldo;
+/// cancelamento/devolução → estorno automático das reservas ou do saldo físico.
 /// </summary>
 public class VendaService(AppDbContext db)
 {
@@ -32,8 +33,12 @@ public class VendaService(AppDbContext db)
 
         Cliente? cliente = null;
         if (req.ClienteId is int clienteId)
+        {
             cliente = await db.Clientes.FindAsync(clienteId)
                       ?? throw RegraNegocioException.NaoEncontrado("Cliente não encontrado.");
+            if (!cliente.Ativo)
+                throw new RegraNegocioException("O cliente selecionado está inativo.");
+        }
 
         var ids = itens.Select(i => i.PecaId).ToList();
         var pecas = await db.Pecas.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
@@ -100,20 +105,50 @@ public class VendaService(AppDbContext db)
         return await ObterAsync(id);
     }
 
-    public async Task<VendaDto> CancelarAsync(int id, string? usuarioInformado)
+    /// <summary>
+    /// Cancela um orçamento em aberto (liberando reservas) ou registra a devolução/cancelamento
+    /// de uma venda finalizada (estornando automaticamente os itens ao saldo físico de estoque).
+    /// </summary>
+    public async Task<VendaDto> CancelarOuDevolverAsync(int id, string? motivo, string? usuarioInformado)
     {
         var venda = await CarregarParaAlterar(id);
-        if (venda.Status != StatusVenda.Orcamento)
-            throw new RegraNegocioException("Somente orçamentos em aberto podem ser cancelados.");
-
         var agora = DateTime.Now;
         var usuario = Usuario(usuarioInformado);
-        foreach (var item in venda.Itens)
+        var justificativa = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim();
+
+        if (venda.Status == StatusVenda.Orcamento)
         {
-            item.Peca!.LiberarReserva(item.Quantidade);
-            db.Movimentacoes.Add(Movimento(item.Peca, venda, TipoMovimentacao.LiberacaoReserva, item.Quantidade, usuario, agora));
+            foreach (var item in venda.Itens)
+            {
+                item.Peca!.LiberarReserva(item.Quantidade);
+                var mov = Movimento(item.Peca, venda, TipoMovimentacao.LiberacaoReserva, item.Quantidade, usuario, agora);
+                if (justificativa is not null) mov.Descricao = $"{mov.Descricao} · {justificativa}";
+                db.Movimentacoes.Add(mov);
+            }
+            venda.Status = StatusVenda.Cancelada;
+            venda.CanceladaOuDevolvidaEm = agora;
+            venda.MotivoCancelamentoDevolucao = justificativa;
         }
-        venda.Status = StatusVenda.Cancelada;
+        else if (venda.Status == StatusVenda.Finalizada)
+        {
+            if (justificativa is null)
+                throw new RegraNegocioException("Informe a justificativa da devolução/cancelamento da venda.");
+
+            foreach (var item in venda.Itens)
+            {
+                item.Peca!.EstornarDevolucao(item.Quantidade);
+                var mov = Movimento(item.Peca, venda, TipoMovimentacao.Devolucao, item.Quantidade, usuario, agora);
+                mov.Descricao = $"Devolução ({venda.Cliente?.Nome ?? "Consumidor final"}) · {justificativa}";
+                db.Movimentacoes.Add(mov);
+            }
+            venda.Status = StatusVenda.Devolvida;
+            venda.CanceladaOuDevolvidaEm = agora;
+            venda.MotivoCancelamentoDevolucao = justificativa;
+        }
+        else
+        {
+            throw new RegraNegocioException("Esta venda já foi cancelada ou devolvida.");
+        }
 
         await db.SaveChangesAsync();
         return await ObterAsync(id);
@@ -143,7 +178,8 @@ public class VendaService(AppDbContext db)
     internal static string Usuario(string? usuario) => string.IsNullOrWhiteSpace(usuario) ? "Sistema" : usuario.Trim();
 
     internal static VendaDto ParaDto(Venda v) => new(
-        v.Id, v.Status, v.CriadaEm, v.FinalizadaEm, v.ClienteId, v.Cliente?.Nome ?? "Consumidor final",
+        v.Id, v.Status, v.CriadaEm, v.FinalizadaEm, v.CanceladaOuDevolvidaEm, v.MotivoCancelamentoDevolucao,
+        v.ClienteId, v.Cliente?.Nome ?? "Consumidor final",
         v.Vendedor, v.FormaPagamento, v.Subtotal, v.Desconto, v.Total,
         v.Itens.Select(i => new ItemVendaDto(
             i.PecaId, i.Peca?.Codigo ?? "", i.Peca?.Descricao ?? "", i.Quantidade, i.PrecoUnitario,

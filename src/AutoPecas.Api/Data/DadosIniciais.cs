@@ -28,10 +28,10 @@ public static class DadosIniciais
 
         var fornecedores = new Dictionary<string, Fornecedor>
         {
-            ["Minas"] = new() { Nome = "Distribuidora Minas Peças", PrazoEntregaDias = 3 },
-            ["NGK"] = new() { Nome = "NGK Distribuidora", PrazoEntregaDias = 5 },
-            ["Cofap"] = new() { Nome = "Cofap Direto", PrazoEntregaDias = 7 },
-            ["Tecfil"] = new() { Nome = "Tecfil", PrazoEntregaDias = 4 },
+            ["Minas"] = new() { Nome = "Distribuidora Minas Peças", Documento = "11.222.333/0001-81", Telefone = "(31) 3344-1000", Email = "vendas@minaspecas.com.br", Endereco = "Av. Antônio Carlos, 4500 - Belo Horizonte/MG", PrazoEntregaDias = 3 },
+            ["NGK"] = new() { Nome = "NGK Distribuidora", Documento = "22.333.444/0001-72", Telefone = "(11) 4793-8000", Email = "pedidos@ngkdist.com.br", Endereco = "Rod. Presidente Dutra, Km 205 - Mogi das Cruzes/SP", PrazoEntregaDias = 5 },
+            ["Cofap"] = new() { Nome = "Cofap Direto", Documento = "33.444.555/0001-63", Telefone = "(11) 4542-9000", Email = "comercial@cofapdireto.com.br", Endereco = "Av. Alexandre de Gusmão, 1395 - Santo André/SP", PrazoEntregaDias = 7 },
+            ["Tecfil"] = new() { Nome = "Tecfil", Documento = "44.555.666/0001-54", Telefone = "(11) 2145-6000", Email = "atendimento@tecfil.com.br", Endereco = "Via Dutra, Km 213 - Guarulhos/SP", PrazoEntregaDias = 4 },
             ["Philips"] = new() { Nome = "Philips Distribuidora", PrazoEntregaDias = 5 },
             ["Bosch"] = new() { Nome = "Bosch Autopeças", PrazoEntregaDias = 6 },
             ["Hipper"] = new() { Nome = "Hipper Freios", PrazoEntregaDias = 4 },
@@ -44,9 +44,9 @@ public static class DadosIniciais
         var clientes = new List<Cliente>
         {
             new() { Nome = "Consumidor final" },
-            new() { Nome = "Oficina Mecânica do Zé", Documento = "12.345.678/0001-90", DescontoPercentual = 5 },
-            new() { Nome = "Auto Center Savassi", Documento = "23.456.789/0001-01", DescontoPercentual = 5 },
-            new() { Nome = "Oficina Irmãos Reis", Documento = "34.567.890/0001-12", DescontoPercentual = 3 },
+            new() { Nome = "Oficina Mecânica do Zé", Documento = "12.345.678/0001-90", Telefone = "(31) 99876-5432", Email = "contato@oficinadoze.com.br", Endereco = "Rua das Acácias, 120 - Lagoa Santa/MG", DescontoPercentual = 5 },
+            new() { Nome = "Auto Center Savassi", Documento = "23.456.789/0001-01", Telefone = "(31) 3222-1100", Email = "compras@autocentersavassi.com.br", Endereco = "Rua Pernambuco, 890 - Belo Horizonte/MG", DescontoPercentual = 5 },
+            new() { Nome = "Oficina Irmãos Reis", Documento = "34.567.890/0001-12", Telefone = "(31) 98765-4321", Email = "irmaosreis@oficina.com.br", Endereco = "Av. Getúlio Vargas, 410 - Lagoa Santa/MG", DescontoPercentual = 3 },
         };
         db.Clientes.AddRange(clientes);
 

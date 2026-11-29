@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PedidoCompra> PedidosCompra => Set<PedidoCompra>();
     public DbSet<ItemCompra> ItensCompra => Set<ItemCompra>();
     public DbSet<Movimentacao> Movimentacoes => Set<Movimentacao>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -45,6 +46,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
             e.HasMany(p => p.Itens).WithOne(i => i.PedidoCompra).HasForeignKey(i => i.PedidoCompraId);
+        });
+
+        b.Entity<Usuario>(e =>
+        {
+            e.HasIndex(u => u.Login).IsUnique();
+            e.Property(u => u.Login).HasMaxLength(30);
+            e.Property(u => u.Carimbo).HasMaxLength(32);
+            e.Property(u => u.Perfil).HasConversion<string>().HasMaxLength(20);
         });
 
         b.Entity<Movimentacao>(e =>

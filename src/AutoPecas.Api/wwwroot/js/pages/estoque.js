@@ -15,7 +15,10 @@ export async function render(ctx) {
   ctx.cabecalho({
     titulo: 'Estoque',
     crumb: '<span id="total-pecas"></span>',
-    acoes: '<a class="btn" href="#/reposicao">Receber compra (NF-e)</a><button class="btn primary" id="nova-peca">+ Nova peça</button>',
+    // Cadastro e recebimento de compra são do Gestor; o vendedor só consulta o estoque.
+    acoes: ctx.ehGestor
+      ? '<a class="btn" href="#/reposicao">Receber compra (NF-e)</a><button class="btn primary" id="nova-peca">+ Nova peça</button>'
+      : '',
   });
 
   ctx.view.innerHTML = `
@@ -92,7 +95,7 @@ export async function render(ctx) {
     const linha = e.target.closest('[data-id]');
     if (linha) location.hash = `#/estoque/${linha.dataset.id}`;
   });
-  document.getElementById('nova-peca').addEventListener('click', async () => {
+  document.getElementById('nova-peca')?.addEventListener('click', async () => {
     const peca = await formularioPeca(ctx);
     if (peca) location.hash = `#/estoque/${peca.id}`;
   });
@@ -103,7 +106,7 @@ export async function render(ctx) {
 
 /** Cadastro (sem `peca`) ou edição de peça. Saldo e custo só são informados no cadastro. */
 export async function formularioPeca(ctx, peca = null) {
-  const fornecedores = await api.get('/fornecedores');
+  const fornecedores = await api.get('/fornecedores', { ativos: true });
   const v = (campo, padrao = '') => esc(peca?.[campo] ?? padrao);
 
   return formularioModal({
@@ -138,7 +141,6 @@ export async function formularioPeca(ctx, peca = null) {
         precoVenda: Number(dados.precoVenda),
         custoInicial: Number(dados.custoInicial ?? 0),
         saldoInicial: Number(dados.saldoInicial ?? 0),
-        usuario: ctx.usuario(),
       };
       const salva = peca ? await api.put(`/pecas/${peca.id}`, corpo) : await api.post('/pecas', corpo);
       toast(peca ? 'Peça atualizada' : `Peça ${salva.codigo} cadastrada`, 'ok');
