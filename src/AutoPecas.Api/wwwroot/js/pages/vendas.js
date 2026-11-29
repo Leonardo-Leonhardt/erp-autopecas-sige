@@ -49,10 +49,10 @@ export async function render(ctx) {
     botao.disabled = true;
     try {
       if (finalizar) {
-        await api.post(`/vendas/${finalizar}/finalizar`, { usuario: ctx.usuario() });
+        await api.post(`/vendas/${finalizar}/finalizar`);
         toast(`Venda #${finalizar} finalizada · estoque baixado`, 'ok');
       } else {
-        await api.post(`/vendas/${cancelar}/cancelar`, { usuario: ctx.usuario() });
+        await api.post(`/vendas/${cancelar}/cancelar`);
         toast(`Orçamento #${cancelar} cancelado · reserva liberada`);
       }
       ctx.recarregar();

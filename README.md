@@ -102,6 +102,25 @@ Para usar o **MySQL**, informe a string de conexão em `src/AutoPecas.Api/appset
 
 As tabelas são criadas automaticamente na primeira execução (`EnsureCreated`) e os dados de demonstração só são inseridos se o banco estiver vazio.
 
+### Login e perfis de acesso
+
+O sistema exige login. Em **Development** (padrão do `dotnet run`), sem nenhuma configuração, são criados três usuários de demonstração, todos com a senha `Autopecas@2026`:
+
+| Login | Nome | Perfil |
+|---|---|---|
+| `roberto` | Roberto G. | Gestor |
+| `juliana` | Juliana S. | Vendedor |
+| `carlos` | Carlos M. | Vendedor |
+
+- **Gestor**: acesso total (dashboard, cadastro e ajuste de estoque, reposição e compras, usuários).
+- **Vendedor**: vendas e orçamentos, consulta de estoque e de movimentações.
+
+Fora de Development, ou para definir a sua própria senha inicial, use `Acesso:SenhaInicial` (variável de ambiente `Acesso__SenhaInicial`). Se nada for informado fora de Development, é gerada uma senha aleatória, exibida **uma vez** no log de inicialização. Nesses casos a senha inicial é provisória e o sistema exige a troca no primeiro acesso.
+
+Em produção, publique atrás de HTTPS e ative `Seguranca:ExigirHttps` (`true`): o cookie de sessão passa a ser `Secure` e o HTTP é redirecionado para HTTPS.
+
+> **Atenção (MySQL):** o `EnsureCreated` não altera um banco que já existe, então a tabela `Usuarios` não é criada em bancos de versões anteriores. Como os dados são de demonstração, recrie o banco (`DROP DATABASE autopecas;`) e suba a aplicação novamente.
+
 ---
 
 ## Estrutura do Repositório

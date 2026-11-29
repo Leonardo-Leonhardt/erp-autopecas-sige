@@ -214,7 +214,6 @@ export async function render(ctx) {
       const venda = await api.post('/vendas', {
         clienteId: estado.clienteId,
         formaPagamento: estado.pagamento,
-        usuario: ctx.usuario(),
         finalizar,
         itens: [...estado.itens.values()].map((i) => ({ pecaId: i.peca.id, quantidade: i.quantidade })),
       });

@@ -44,8 +44,6 @@ public record ItemVendaRequest(int PecaId, int Quantidade);
 public record NovaVendaRequest(
     int? ClienteId, string? FormaPagamento, string? Usuario, List<ItemVendaRequest>? Itens, bool Finalizar);
 
-public record AcaoUsuarioRequest(string? Usuario);
-
 public record ItemVendaDto(int PecaId, string Codigo, string Descricao, int Quantidade, decimal PrecoUnitario, decimal Subtotal);
 
 public record VendaDto(
@@ -84,3 +82,29 @@ public record DashboardDto(
     decimal VendasHoje, int QtdVendasHoje, decimal VendasOntem, decimal ValorEmEstoque, int SkusAtivos,
     int Rupturas, int AbaixoMinimo, int SemGiro, decimal CapitalParado, int OrcamentosAbertos,
     List<SerieDiaDto> UltimosDias, List<VendaDto> UltimasVendas, List<AlertaDto> Alertas);
+
+// ---------- Acesso (login e gestão de usuários) ----------
+
+public record LoginRequest(string? Login, string? Senha);
+
+public record TrocarSenhaRequest(string? SenhaAtual, string? NovaSenha);
+
+public record UsuarioLogadoDto(int Id, string Nome, string Login, PerfilUsuario Perfil, bool TrocarSenha)
+{
+    public static UsuarioLogadoDto De(Usuario u) => new(u.Id, u.Nome, u.Login, u.Perfil, u.TrocarSenha);
+}
+
+public record UsuarioDto(
+    int Id, string Nome, string Login, PerfilUsuario Perfil, bool Ativo, bool TrocarSenha,
+    DateTime? UltimoAcesso, bool Bloqueado)
+{
+    public static UsuarioDto De(Usuario u, DateTime agora) => new(
+        u.Id, u.Nome, u.Login, u.Perfil, u.Ativo, u.TrocarSenha, u.UltimoAcesso,
+        u.BloqueadoAte is DateTime ate && ate > agora);
+}
+
+public record NovoUsuarioRequest(string? Nome, string? Login, PerfilUsuario Perfil, string? Senha);
+
+public record AtualizarUsuarioRequest(string? Nome, PerfilUsuario Perfil, bool Ativo);
+
+public record RedefinirSenhaRequest(string? NovaSenha);

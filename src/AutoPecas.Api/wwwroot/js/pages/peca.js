@@ -15,7 +15,9 @@ export async function render(ctx) {
   ctx.cabecalho({
     titulo: `${esc(p.descricao)} · ${esc(p.marca)} ${tagEstoque(p.status)}`,
     crumb: '<a href="#/estoque">Estoque</a> /',
-    acoes: '<button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button>',
+    acoes: ctx.ehGestor
+      ? '<button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button>'
+      : '',
   });
 
   const cobertura = detalhe.coberturaDias;
@@ -53,11 +55,11 @@ export async function render(ctx) {
       </div>
     </div>`;
 
-  document.getElementById('editar').addEventListener('click', async () => {
+  document.getElementById('editar')?.addEventListener('click', async () => {
     if (await formularioPeca(ctx, p)) ctx.recarregar();
   });
 
-  document.getElementById('ajuste').addEventListener('click', async () => {
+  document.getElementById('ajuste')?.addEventListener('click', async () => {
     const ok = await formularioModal({
       titulo: `Ajuste de inventário · ${p.codigo}`,
       confirmar: 'Registrar ajuste',
@@ -66,7 +68,7 @@ export async function render(ctx) {
         <div class="field"><label for="a-saldo">Saldo contado *</label><input class="input" id="a-saldo" name="saldoContado" type="number" min="0" required value="${p.saldo}"></div>
         <div class="field"><label for="a-motivo">Motivo</label><input class="input" id="a-motivo" name="motivo" placeholder="Divergência física, avaria, extravio…"></div>`,
       aoConfirmar: (dados) => api.post(`/pecas/${p.id}/ajustes`, {
-        saldoContado: Number(dados.saldoContado), motivo: dados.motivo, usuario: ctx.usuario(),
+        saldoContado: Number(dados.saldoContado), motivo: dados.motivo,
       }),
     });
     if (ok) {

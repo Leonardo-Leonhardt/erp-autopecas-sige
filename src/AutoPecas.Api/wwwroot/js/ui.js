@@ -103,14 +103,14 @@ export function toast(mensagem, tipo = '') {
  * Abre um formulário em modal. `aoConfirmar` recebe os campos (FormData → objeto) e pode lançar erro,
  * que é mostrado sem fechar o modal. Resolve com o retorno de `aoConfirmar`, ou null se cancelado.
  */
-export function formularioModal({ titulo, corpo, confirmar = 'Salvar', aoConfirmar }) {
+export function formularioModal({ titulo, corpo, confirmar = 'Salvar', rotuloCancelar = 'Cancelar', aoConfirmar }) {
   const dialog = document.getElementById('modal');
   dialog.innerHTML = `
     <form method="dialog" novalidate>
       <h2>${esc(titulo)}</h2>
       ${corpo}
       <div class="botoes">
-        <button type="button" class="btn" data-cancelar>Cancelar</button>
+        <button type="button" class="btn" data-cancelar>${esc(rotuloCancelar)}</button>
         <button type="submit" class="btn primary">${esc(confirmar)}</button>
       </div>
     </form>`;

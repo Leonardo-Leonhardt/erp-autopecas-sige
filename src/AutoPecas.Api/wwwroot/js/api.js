@@ -1,5 +1,20 @@
 // Cliente HTTP da API. Erros de regra de negócio chegam como { erro: "mensagem" }.
 
+export class ErroApi extends Error {
+  constructor(mensagem, status) {
+    super(mensagem);
+    this.status = status;
+  }
+}
+
+// Nestas rotas um 401 é esperado (login errado, ninguém logado ainda) e não significa sessão expirada.
+const ROTAS_DE_SESSAO = ['/auth/login', '/auth/me'];
+
+const MENSAGENS_PADRAO = {
+  401: 'Sua sessão expirou. Entre novamente.',
+  403: 'Você não tem permissão para esta operação.',
+};
+
 async function requisitar(metodo, caminho, corpo) {
   const resposta = await fetch(`/api${caminho}`, {
     method: metodo,
@@ -7,9 +22,15 @@ async function requisitar(metodo, caminho, corpo) {
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const texto = await resposta.text();
-  const dados = texto ? JSON.parse(texto) : null;
+  let dados = null;
+  try { dados = texto ? JSON.parse(texto) : null; } catch { /* resposta que não é JSON */ }
   if (!resposta.ok) {
-    throw new Error(dados?.erro ?? dados?.title ?? `Erro ${resposta.status} ao acessar o servidor.`);
+    if (resposta.status === 401 && !ROTAS_DE_SESSAO.includes(caminho)) {
+      window.dispatchEvent(new Event('sessao-expirada'));
+    }
+    throw new ErroApi(
+      dados?.erro ?? dados?.title ?? MENSAGENS_PADRAO[resposta.status] ?? `Erro ${resposta.status} ao acessar o servidor.`,
+      resposta.status);
   }
   return dados;
 }

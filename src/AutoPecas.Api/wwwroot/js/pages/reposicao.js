@@ -121,7 +121,6 @@ export async function render(ctx) {
     botaoGerar.disabled = true;
     try {
       const criados = await api.post('/compras', {
-        usuario: ctx.usuario(),
         itens: [...selecao].map(([pecaId, quantidade]) => ({ pecaId, quantidade })),
       });
       toast(`${criados.length} pedido(s) de compra gerado(s), um por fornecedor`, 'ok');
@@ -145,7 +144,7 @@ export async function render(ctx) {
           corpo: `
             <p class="muted">${pedido.itens.map((i) => `${esc(i.codigo)} ×${i.quantidade}`).join(', ')} — o saldo e o custo médio serão atualizados.</p>
             <div class="field"><label for="nf">Número da NF-e *</label><input class="input mono" id="nf" name="notaFiscal" required placeholder="45.221"></div>`,
-          aoConfirmar: (dados) => api.post(`/compras/${pedido.id}/receber`, { notaFiscal: dados.notaFiscal, usuario: ctx.usuario() }),
+          aoConfirmar: (dados) => api.post(`/compras/${pedido.id}/receber`, { notaFiscal: dados.notaFiscal }),
         });
         if (!recebido) return;
         toast(`NF-e ${recebido.notaFiscal} recebida · estoque atualizado`, 'ok');
