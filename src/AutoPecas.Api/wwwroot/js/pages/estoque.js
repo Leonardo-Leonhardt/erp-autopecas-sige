@@ -23,7 +23,7 @@ export async function render(ctx) {
 
   ctx.view.innerHTML = `
     <div class="filtros">
-      <input class="input search" id="busca" type="search" placeholder="Buscar por código, descrição, marca ou veículo…" value="${esc(filtro.busca)}">
+      <input class="input search" id="busca" type="search" placeholder="Buscar por código, descrição, fabricante ou veículo…" value="${esc(filtro.busca)}">
       <div class="chips" id="status"></div>
       <div class="spacer"></div>
       <select class="input" id="categoria" style="width:auto">
@@ -38,21 +38,26 @@ export async function render(ctx) {
 
   const carregar = async () => {
     const id = ++consulta;
-    const { itens, resumo } = await api.get('/pecas', filtro);
+    // "Inativas" não é um status de estoque: vira o parâmetro inativas=true.
+    const inativas = filtro.status === 'Inativas';
+    const { itens, resumo } = await api.get('/pecas', {
+      ...filtro, status: inativas ? '' : filtro.status, inativas: inativas || '',
+    });
     if (id !== consulta || !ctx.ativa()) return;
 
-    document.getElementById('total-pecas').textContent = `${numero(resumo.total)} peças no filtro`;
+    document.getElementById('total-pecas').textContent = `${numero(inativas ? resumo.inativas : resumo.total)} peças no filtro`;
     const chips = [
       ['', `Todos (${resumo.total})`],
       ['Ruptura', `Ruptura (${resumo.ruptura})`],
-      ['AbaixoMinimo', `Abaixo do mínimo (${resumo.abaixoMinimo})`],
+      ['AbaixoMinimo', `No mínimo ou abaixo (${resumo.abaixoMinimo})`],
       ['SemGiro', `Sem giro (${resumo.semGiro})`],
+      ['Inativas', `Inativas (${resumo.inativas})`],
     ];
     $('#status').innerHTML = chips.map(([valor, rotulo]) =>
       `<button class="chip ${valor === filtro.status ? 'on' : ''}" data-status="${valor}">${rotulo}</button>`).join('');
 
     $('#tabela').innerHTML = `<table>
-      <tr><th>Código</th><th>Descrição</th><th>Aplicação</th><th>Marca</th><th>Local</th>
+      <tr><th>Código</th><th>Descrição</th><th>Aplicação</th><th>Fabricante</th><th>Local</th>
         <th class="num">Saldo</th><th class="num">Reserv.</th><th class="num">Disp.</th><th class="num">Mín.</th>
         <th class="num">Custo méd.</th><th class="num">Preço</th><th>Última venda</th><th>Status</th></tr>
       ${itens.length === 0 ? '<tr><td colspan="13" class="vazio">Nenhuma peça encontrada.</td></tr>' : itens.map((p) => `
@@ -60,7 +65,7 @@ export async function render(ctx) {
           <td class="mono">${esc(p.codigo)}</td>
           <td>${esc(p.descricao)}</td>
           <td>${esc(p.aplicacao)}</td>
-          <td>${esc(p.marca)}</td>
+          <td>${esc(p.fabricante)}</td>
           <td class="mono">${esc(p.localizacao)}</td>
           <td class="num">${p.saldo}</td>
           <td class="num muted">${p.reservado || ''}</td>
@@ -69,7 +74,7 @@ export async function render(ctx) {
           <td class="num">${moeda(p.custoMedio)}</td>
           <td class="num">${moeda(p.precoVenda)}</td>
           <td>${diasAtras(p.ultimaVenda)}</td>
-          <td>${tagEstoque(p.status)}</td>
+          <td>${p.ativo ? tagEstoque(p.status) : '<span class="tag t-mute">Inativa</span>'}</td>
         </tr>`).join('')}
     </table>`;
 
@@ -118,7 +123,7 @@ export async function formularioPeca(ctx, peca = null) {
         <div class="field"><label for="f-fab">Código do fabricante</label><input class="input mono" id="f-fab" name="codigoFabricante" value="${v('codigoFabricante')}"></div>
         <div class="field span2"><label for="f-desc">Descrição *</label><input class="input" id="f-desc" name="descricao" required value="${v('descricao')}"></div>
         <div class="field"><label for="f-cat">Categoria</label><input class="input" id="f-cat" name="categoria" placeholder="Freios › Pastilhas" value="${v('categoria')}"></div>
-        <div class="field"><label for="f-marca">Marca</label><input class="input" id="f-marca" name="marca" value="${v('marca')}"></div>
+        <div class="field"><label for="f-fab-nome">Fabricante</label><input class="input" id="f-fab-nome" name="fabricante" placeholder="Bosch, Cofap, NGK…" value="${v('fabricante')}"></div>
         <div class="field span2"><label for="f-apl">Aplicação (veículos compatíveis)</label><input class="input" id="f-apl" name="aplicacao" value="${v('aplicacao')}"></div>
         <div class="field"><label for="f-local">Localização</label><input class="input mono" id="f-local" name="localizacao" placeholder="A-03-2" value="${v('localizacao')}"></div>
         <div class="field"><label for="f-forn">Fornecedor principal</label>

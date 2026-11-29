@@ -13,15 +13,16 @@ export async function render(ctx) {
 
   const { peca: p } = detalhe;
   ctx.cabecalho({
-    titulo: `${esc(p.descricao)} · ${esc(p.marca)} ${tagEstoque(p.status)}`,
+    titulo: `${esc(p.descricao)} · ${esc(p.fabricante)} ${p.ativo ? tagEstoque(p.status) : '<span class="tag t-mute">Inativa</span>'}`,
     crumb: '<a href="#/estoque">Estoque</a> /',
-    acoes: ctx.ehGestor
-      ? '<button class="btn" id="mov-manual">Entrada / Saída manual</button><button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button>'
-      : '',
+    acoes: !ctx.ehGestor ? '' : p.ativo
+      ? '<button class="btn" id="mov-manual">Entrada / Saída manual</button><button class="btn" id="ajuste">Ajuste de inventário</button><button class="btn" id="editar">Editar</button><button class="btn danger" id="inativar">Inativar</button>'
+      : '<button class="btn" id="editar">Editar</button><button class="btn primary" id="reativar">Reativar peça</button>',
   });
 
   const cobertura = detalhe.coberturaDias;
   ctx.view.innerHTML = `
+    ${p.ativo ? '' : '<div class="banner warn">Peça inativa: não aparece na venda nem na sugestão de compra. Saldo e histórico continuam registrados.</div>'}
     <div class="grid4">
       <div class="card kpi"><div class="l">Disponível para venda</div><div class="v">${Math.max(0, p.disponivel)} un.</div>
         <div class="d muted">Saldo físico ${p.saldo}${p.reservado ? ` · ${p.reservado} reservada(s)` : ''} · Mín. ${p.estoqueMinimo} · Máx. ${p.estoqueMaximo}</div></div>
@@ -40,6 +41,7 @@ export async function render(ctx) {
         <div class="grid2">
           ${campo('Código interno', p.codigo, true)}
           ${campo('Código do fabricante', p.codigoFabricante ?? '—', true)}
+          ${campo('Fabricante', p.fabricante || '—')}
           ${campo('Categoria', p.categoria)}
           ${campo('Localização', p.localizacao, true)}
           <div class="field span2"><span>Aplicação (veículos compatíveis)</span><div class="input">${esc(p.aplicacao)}</div></div>
@@ -59,6 +61,30 @@ export async function render(ctx) {
     if (await formularioPeca(ctx, p)) ctx.recarregar();
   });
 
+  // RF02: inativar tira a peça da venda e da reposição sem apagar o histórico.
+  document.getElementById('inativar')?.addEventListener('click', async () => {
+    const ok = await formularioModal({
+      titulo: `Inativar ${p.codigo}?`,
+      confirmar: 'Inativar peça',
+      corpo: `<p style="line-height:1.5">A peça deixa de aparecer na venda e na sugestão de compra. O saldo (${p.saldo} un.)
+        e o histórico continuam registrados, e ela pode ser reativada depois.</p>`,
+      aoConfirmar: () => api.post(`/pecas/${p.id}/inativar`),
+    });
+    if (ok) { toast('Peça inativada', 'ok'); ctx.recarregar(); }
+  });
+
+  document.getElementById('reativar')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await api.post(`/pecas/${p.id}/reativar`);
+      toast('Peça reativada', 'ok');
+      ctx.recarregar();
+    } catch (erro) {
+      toast(erro.message, 'erro');
+      e.currentTarget.disabled = false;
+    }
+  });
+
   document.getElementById('mov-manual')?.addEventListener('click', async () => {
     const ok = await formularioModal({
       titulo: `Movimentação manual · ${p.codigo}`,
@@ -69,7 +95,7 @@ export async function render(ctx) {
           <div class="field"><label for="m-tipo">Tipo de movimentação *</label>
             <select class="input" id="m-tipo" name="tipo" required>
               <option value="Entrada">Entrada avulsa (compra/bonificação)</option>
-              <option value="Saida">Saída avulsa (perda/avaria/descarte)</option>
+              <option value="Saida">Perda / descarte (avaria, extravio)</option>
             </select></div>
           <div class="field"><label for="m-qtd">Quantidade *</label>
             <input class="input" id="m-qtd" name="quantidade" type="number" min="1" required value="1"></div>

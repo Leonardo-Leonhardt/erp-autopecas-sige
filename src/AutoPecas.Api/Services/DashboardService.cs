@@ -23,14 +23,14 @@ public class DashboardService(AppDbContext db)
             .Select(dia =>
             {
                 var doDia = vendasPeriodo.Where(v => v.FinalizadaEm!.Value.Date == dia).ToList();
-                return new SerieDiaDto(dia, doDia.Sum(v => v.Total), doDia.Sum(v => v.Itens.Sum(i => i.Quantidade)));
+                return new SerieDiaDto(dia, doDia.Sum(v => v.TotalLiquido), doDia.Sum(v => v.Itens.Sum(i => i.QuantidadeLiquida)));
             })
             .ToList();
 
         var deHoje = vendasPeriodo.Where(v => v.FinalizadaEm!.Value.Date == hoje).ToList();
         var deOntem = vendasPeriodo.Where(v => v.FinalizadaEm!.Value.Date == hoje.AddDays(-1)).ToList();
 
-        var pecas = await db.Pecas.AsNoTracking().ToListAsync();
+        var pecas = await db.Pecas.AsNoTracking().Where(p => p.Ativo).ToListAsync();
         var status = pecas.ToDictionary(p => p.Id, p => p.StatusEm(agora));
         var semGiro = pecas.Where(p => status[p.Id] == StatusEstoque.SemGiro).ToList();
 
@@ -48,15 +48,15 @@ public class DashboardService(AppDbContext db)
             .ToList();
 
         var ultimas = await db.Vendas.AsNoTracking()
-            .Include(v => v.Cliente).Include(v => v.Itens).ThenInclude(i => i.Peca)
+            .Include(v => v.Cliente).Include(v => v.Devolucoes).Include(v => v.Itens).ThenInclude(i => i.Peca)
             .Where(v => v.Status != StatusVenda.Cancelada)
             .OrderByDescending(v => v.Id)
             .Take(6)
             .ToListAsync();
 
         return new DashboardDto(
-            deHoje.Sum(v => v.Total), deHoje.Count, deOntem.Sum(v => v.Total),
-            pecas.Sum(p => p.Saldo * p.CustoMedio), pecas.Count,
+            deHoje.Sum(v => v.TotalLiquido), deHoje.Count, deOntem.Sum(v => v.TotalLiquido),
+            await db.Pecas.SumAsync(p => p.Saldo * p.CustoMedio), pecas.Count, // valor inclui inativas: o capital segue parado
             status.Values.Count(s => s == StatusEstoque.Ruptura),
             status.Values.Count(s => s == StatusEstoque.AbaixoMinimo),
             semGiro.Count, semGiro.Sum(p => p.Saldo * p.CustoMedio),

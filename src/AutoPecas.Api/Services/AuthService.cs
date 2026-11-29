@@ -21,6 +21,9 @@ public static class ClaimsExtensions
 
     public static int IdUsuario(this ClaimsPrincipal usuario) =>
         int.TryParse(usuario.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : 0;
+
+    /// <summary>Usado nas regras que dependem do perfil dentro de uma mesma rota (desconto, devolução).</summary>
+    public static bool EhGestor(this ClaimsPrincipal usuario) => usuario.IsInRole(nameof(PerfilUsuario.Gestor));
 }
 
 /// <summary>Autenticação: login com bloqueio temporário após tentativas erradas e troca de senha.</summary>

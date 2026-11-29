@@ -25,10 +25,11 @@ public class CadastroParceiroService(AppDbContext db)
         return lista.Select(ClienteDto.De).ToList();
     }
 
-    public async Task<ClienteDto> CriarClienteAsync(ClienteRequest req)
+    public async Task<ClienteDto> CriarClienteAsync(ClienteRequest req, bool gestor = true)
     {
         ValidarCliente(req);
-        var doc = Limpar(req.Documento);
+        if (req.DescontoPercentual != 0) ExigirGestorParaDesconto(gestor);
+        var doc = Documento(req.Documento);
         if (doc is not null && await db.Clientes.AnyAsync(c => c.Documento == doc))
             throw new RegraNegocioException($"Já existe um cliente cadastrado com o documento {doc}.", StatusCodes.Status409Conflict);
 
@@ -47,13 +48,13 @@ public class CadastroParceiroService(AppDbContext db)
         return ClienteDto.De(cliente);
     }
 
-    public async Task<ClienteDto> AtualizarClienteAsync(int id, ClienteRequest req)
+    public async Task<ClienteDto> AtualizarClienteAsync(int id, ClienteRequest req, bool gestor = true)
     {
         ValidarCliente(req);
         var cliente = await db.Clientes.FindAsync(id)
                       ?? throw RegraNegocioException.NaoEncontrado("Cliente não encontrado.");
 
-        var doc = Limpar(req.Documento);
+        var doc = Documento(req.Documento);
         if (doc is not null && await db.Clientes.AnyAsync(c => c.Id != id && c.Documento == doc))
             throw new RegraNegocioException($"Já existe outro cliente com o documento {doc}.", StatusCodes.Status409Conflict);
 
@@ -62,7 +63,11 @@ public class CadastroParceiroService(AppDbContext db)
         cliente.Telefone = Limpar(req.Telefone);
         cliente.Email = Limpar(req.Email);
         cliente.Endereco = Limpar(req.Endereco);
-        cliente.DescontoPercentual = req.DescontoPercentual;
+        if (req.DescontoPercentual != cliente.DescontoPercentual)
+        {
+            ExigirGestorParaDesconto(gestor);
+            cliente.DescontoPercentual = req.DescontoPercentual;
+        }
         if (req.Ativo is bool ativo) cliente.Ativo = ativo;
 
         await db.SaveChangesAsync();
@@ -90,7 +95,7 @@ public class CadastroParceiroService(AppDbContext db)
     public async Task<FornecedorDto> CriarFornecedorAsync(FornecedorRequest req)
     {
         ValidarFornecedor(req);
-        var doc = Limpar(req.Documento);
+        var doc = Documento(req.Documento);
         if (doc is not null && await db.Fornecedores.AnyAsync(f => f.Documento == doc))
             throw new RegraNegocioException($"Já existe um fornecedor cadastrado com o documento {doc}.", StatusCodes.Status409Conflict);
 
@@ -115,7 +120,7 @@ public class CadastroParceiroService(AppDbContext db)
         var fornecedor = await db.Fornecedores.FindAsync(id)
                          ?? throw RegraNegocioException.NaoEncontrado("Fornecedor não encontrado.");
 
-        var doc = Limpar(req.Documento);
+        var doc = Documento(req.Documento);
         if (doc is not null && await db.Fornecedores.AnyAsync(f => f.Id != id && f.Documento == doc))
             throw new RegraNegocioException($"Já existe outro fornecedor com o documento {doc}.", StatusCodes.Status409Conflict);
 
@@ -135,8 +140,8 @@ public class CadastroParceiroService(AppDbContext db)
     {
         if (string.IsNullOrWhiteSpace(req.Nome))
             throw new RegraNegocioException("Informe o nome ou razão social do cliente.");
-        if (req.DescontoPercentual is < 0 or > 100)
-            throw new RegraNegocioException("O desconto padrão deve estar entre 0% e 100%.");
+        if (req.DescontoPercentual is < 0 or > DescontoPadraoMaximo)
+            throw new RegraNegocioException($"O desconto padrão deve estar entre 0% e {DescontoPadraoMaximo}%.");
     }
 
     private static void ValidarFornecedor(FornecedorRequest req)
@@ -149,4 +154,19 @@ public class CadastroParceiroService(AppDbContext db)
 
     private static string? Limpar(string? valor) =>
         string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+    /// <summary>Teto do desconto padrão de cliente. Acima disso, o desconto é dado venda a venda pelo gestor.</summary>
+    public const decimal DescontoPadraoMaximo = 30m;
+
+    /// <summary>CPF/CNPJ opcional, mas se informado precisa ter dígitos verificadores válidos. Grava formatado.</summary>
+    private static string? Documento(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? null : DocumentoFiscal.Normalizar(valor);
+
+    // O desconto padrão vale em toda venda do cliente: se o vendedor pudesse defini-lo, contornaria o limite de desconto.
+    private static void ExigirGestorParaDesconto(bool gestor)
+    {
+        if (!gestor)
+            throw new RegraNegocioException(
+                "Somente o gestor pode definir o desconto padrão de um cliente.", StatusCodes.Status403Forbidden);
+    }
 }

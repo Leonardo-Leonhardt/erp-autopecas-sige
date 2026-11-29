@@ -14,6 +14,14 @@ export function esc(valor) {
   })[c]);
 }
 
+/** Data local yyyy-mm-dd, para campos <input type="date">. */
+export function dataISO(data = new Date()) {
+  const d = new Date(data);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const dataCurta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
 export function dataHora(iso) {
   const d = new Date(iso);
   return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
@@ -31,7 +39,7 @@ export function diasAtras(iso) {
 
 export const STATUS_ESTOQUE = {
   Normal: { rotulo: 'Normal', classe: 't-ok', cor: 'var(--ok)' },
-  AbaixoMinimo: { rotulo: 'Abaixo do mín.', classe: 't-warn', cor: 'var(--warn)' },
+  AbaixoMinimo: { rotulo: 'Mínimo atingido', classe: 't-warn', cor: 'var(--warn)' },
   Ruptura: { rotulo: 'Ruptura', classe: 't-danger', cor: 'var(--danger)' },
   SemGiro: { rotulo: 'Sem giro', classe: 't-info', cor: 'var(--info)' },
 };
@@ -48,6 +56,7 @@ export const TIPO_MOV = {
   Reserva: { rotulo: 'Reserva', classe: 't-warn' },
   LiberacaoReserva: { rotulo: 'Liberação', classe: 't-mute' },
   Devolucao: { rotulo: 'Devolução', classe: 't-info' },
+  Perda: { rotulo: 'Perda', classe: 't-danger' },
 };
 
 export const STATUS_VENDA = {
@@ -112,7 +121,7 @@ export function formularioModal({ titulo, corpo, confirmar = 'Salvar', rotuloCan
       <h2>${esc(titulo)}</h2>
       ${corpo}
       <div class="botoes">
-        <button type="button" class="btn" data-cancelar>${esc(rotuloCancelar)}</button>
+        <button type="button" class="btn" data-cancelar ${rotuloCancelar ? '' : 'hidden'}>${esc(rotuloCancelar ?? '')}</button>
         <button type="submit" class="btn primary">${esc(confirmar)}</button>
       </div>
     </form>`;

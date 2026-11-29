@@ -57,7 +57,7 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
 
 | Camada | Tecnologia |
 |---|---|
-| **Backend** | .NET 8 (C# / Minimal API) |
+| **Backend** | .NET 11 (C# / Minimal API), EF Core 9 |
 | **Frontend** | HTML5, CSS3 e JavaScript puro (SPA estática servida via `wwwroot/`) |
 | **Banco de Dados** | Entity Framework Core (Banco em Memória para testes ou MySQL via Pomelo) |
 | **Modelagem de Processos** | Camunda / Bizagi (BPMN) |
@@ -69,7 +69,7 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
 ### Pré-requisitos
 
 - [Git](https://git-scm.com/)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 
 ### Passo a passo
 
@@ -83,7 +83,7 @@ Este projeto propõe uma aplicação de gestão empresarial com foco na **integr
    cd erp-autopecas-sige/src/AutoPecas.Api
    ```
 
-3. Inicie a aplicação (o `dotnet run` restaura as dependências automaticamente):
+3. Inicie a aplicação (o `dotnet run` restaura as dependências automaticamente; rode dentro de `src/AutoPecas.Api`, ou use `dotnet run --project src/AutoPecas.Api` na raiz):
    ```bash
    dotnet run
    ```
@@ -101,6 +101,12 @@ Para persistir os dados em **MySQL**, informe a string de conexão em `src/AutoP
 ```
 
 As tabelas são criadas automaticamente na primeira execução (`EnsureCreated`) e os dados de demonstração são inseridos apenas se o banco estiver vazio.
+
+Para rodar os **testes automatizados**, na raiz do repositório:
+
+```bash
+dotnet test
+```
 
 ### Login e perfis de acesso
 
@@ -134,13 +140,15 @@ erp-autopecas-sige/
 ├── prototipo/
 │   └── prototipo-estoque-autopecas.html  # Protótipo estático original das telas
 ├── src/
-│   └── AutoPecas.Api/    # Aplicação principal (.NET 8 Minimal API + frontend em wwwroot/)
+│   └── AutoPecas.Api/    # Aplicação principal (.NET 11 Minimal API + frontend em wwwroot/)
 │       ├── Data/         # Contexto EF Core e cargas de dados iniciais
 │       ├── Domain/       # Entidades e regras de negócio
 │       ├── Endpoints/    # Rotas da API e autenticação
 │       ├── Services/     # Serviços de estoque, vendas, reposição, dashboard e usuários
 │       └── wwwroot/      # Interface web (HTML, CSS e módulos JS)
-├── tests/                # Estrutura reservada para testes automatizados
+├── tests/
+│   └── AutoPecas.Tests/  # Testes automatizados (xUnit): regras de estoque, vendas e acesso
+├── AutoPecas.sln
 └── README.md
 ```
 

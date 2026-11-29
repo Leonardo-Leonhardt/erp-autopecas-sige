@@ -30,7 +30,7 @@ public class ReposicaoService(AppDbContext db)
         foreach (var p in pecas)
         {
             var status = p.StatusEm(agora);
-            if (status == StatusEstoque.SemGiro) continue;
+            if (!p.Ativo || status == StatusEstoque.SemGiro) continue;
 
             var vendidasJanela = vendidas.TryGetValue(p.Id, out var v) ? v.Quantidade : 0;
             var mediaDiaria = vendidasJanela / (decimal)JanelaDias;
@@ -52,7 +52,7 @@ public class ReposicaoService(AppDbContext db)
         }
 
         var excessos = pecas
-            .Where(p => p.StatusEm(agora) == StatusEstoque.SemGiro)
+            .Where(p => p.Saldo > 0 && p.StatusEm(agora) == StatusEstoque.SemGiro)
             .Select(p => new ExcessoDto(
                 p.Id, p.Codigo, p.Descricao, p.Saldo,
                 (int)(agora - (p.UltimaVenda ?? p.CadastradaEm)).TotalDays, p.Saldo * p.CustoMedio))
@@ -90,6 +90,9 @@ public class ReposicaoService(AppDbContext db)
         var semFornecedor = pecas.Values.Where(p => p.FornecedorId is null).Select(p => p.Codigo).ToList();
         if (semFornecedor.Count > 0)
             throw new RegraNegocioException($"Cadastre o fornecedor das peças: {string.Join(", ", semFornecedor)}.");
+        var inativas = pecas.Values.Where(p => !p.Ativo).Select(p => p.Codigo).ToList();
+        if (inativas.Count > 0)
+            throw new RegraNegocioException($"Peças inativas não podem ser compradas: {string.Join(", ", inativas)}.");
 
         var agora = DateTime.Now;
         var pedidos = itens
@@ -168,8 +171,8 @@ public class ReposicaoService(AppDbContext db)
             .Select(g => new
             {
                 PecaId = g.Key,
-                Quantidade = g.Sum(i => i.Quantidade),
-                Receita = g.Sum(i => i.Quantidade * i.PrecoUnitario),
+                Quantidade = g.Sum(i => i.Quantidade - i.QuantidadeDevolvida),
+                Receita = g.Sum(i => (i.Quantidade - i.QuantidadeDevolvida) * i.PrecoUnitario),
             })
             .ToListAsync();
         return linhas.ToDictionary(l => l.PecaId, l => (l.Quantidade, l.Receita));

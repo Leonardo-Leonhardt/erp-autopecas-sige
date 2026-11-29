@@ -140,7 +140,7 @@ a.alert:hover b { text-decoration: underline }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer }
 
 /* ---------- modal e toasts ---------- */
-dialog { border: 0; border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .25) }
+dialog { margin: auto; max-height: calc(100vh - 32px); overflow: auto; border: 0; border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .25) }
 dialog::backdrop { background: rgba(20, 24, 31, .45) }
 dialog form { padding: 24px; display: flex; flex-direction: column; gap: 14px }
 dialog h2 { font-size: 18px }
@@ -180,3 +180,19 @@ dialog .botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top:
 .field small { font-size: 12px }
 .linha-senha { display: flex; gap: 8px }
 .linha-senha .input { flex: 1 }
+
+/* ---------- relatórios, campos e impressão ---------- */
+.bars.denso { gap: 3px }
+.bars.denso .bar { font-size: 10px }
+.bars.denso .bar i { border-radius: 3px 3px 0 0 }
+.filtros .field { min-width: 150px }
+.input.invalido { border-color: var(--danger); outline-color: var(--danger) }
+td.mono { white-space: nowrap }
+
+@media print {
+  .side, .acoes, .menu-toggle, .filtros, .chips, .toasts { display: none !important }
+  .top { position: static; border: 0; padding: 0 }
+  .content { padding: 0 }
+  body { background: #fff }
+  .card { break-inside: avoid; border-color: #ccc }
+}

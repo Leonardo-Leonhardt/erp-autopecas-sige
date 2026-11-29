@@ -12,7 +12,7 @@ public class Peca
     public string? CodigoFabricante { get; set; }
     public string Descricao { get; set; } = "";
     public string Categoria { get; set; } = "";
-    public string Marca { get; set; } = "";
+    public string Fabricante { get; set; } = "";
     public string Aplicacao { get; set; } = "";
     public string Localizacao { get; set; } = "";
 
@@ -32,6 +32,9 @@ public class Peca
     public DateTime? UltimaVenda { get; private set; }
     public DateTime CadastradaEm { get; set; }
 
+    /// <summary>Peça inativa sai da venda e da sugestão de compra, mas mantém saldo e histórico (RF02).</summary>
+    public bool Ativo { get; private set; } = true;
+
     /// <summary>Token de concorrência: impede que duas vendas simultâneas vendam a mesma unidade.</summary>
     public int Versao { get; private set; }
 
@@ -41,7 +44,8 @@ public class Peca
     public StatusEstoque StatusEm(DateTime agora)
     {
         if (Disponivel <= 0) return StatusEstoque.Ruptura;
-        if (Disponivel < EstoqueMinimo) return StatusEstoque.AbaixoMinimo;
+        // RF08: alerta quando o disponível atinge ou fica abaixo do mínimo.
+        if (Disponivel <= EstoqueMinimo) return StatusEstoque.AbaixoMinimo;
         var referencia = UltimaVenda ?? CadastradaEm;
         if ((agora - referencia).TotalDays > DiasSemGiro) return StatusEstoque.SemGiro;
         return StatusEstoque.Normal;
@@ -49,8 +53,26 @@ public class Peca
 
     public void DefinirCustoInicial(decimal custo) => CustoMedio = custo;
 
+    public void Inativar()
+    {
+        if (!Ativo) throw new RegraNegocioException($"A peça {Codigo} já está inativa.");
+        if (Reservado > 0)
+            throw new RegraNegocioException(
+                $"A peça {Codigo} tem {Reservado} unidade(s) reservada(s) em orçamentos. Finalize ou cancele-os antes de inativar.");
+        Ativo = false;
+        Versao++;
+    }
+
+    public void Reativar()
+    {
+        if (Ativo) throw new RegraNegocioException($"A peça {Codigo} já está ativa.");
+        Ativo = true;
+        Versao++;
+    }
+
     public void Reservar(int quantidade)
     {
+        GarantirAtiva();
         ValidarQuantidade(quantidade);
         GarantirDisponivel(quantidade);
         Reservado += quantidade;
@@ -79,6 +101,7 @@ public class Peca
     /// <summary>Baixa de uma venda finalizada direto no balcão, sem reserva prévia.</summary>
     public void BaixarDireto(int quantidade, DateTime quando)
     {
+        GarantirAtiva();
         ValidarQuantidade(quantidade);
         GarantirDisponivel(quantidade);
         Saldo -= quantidade;
@@ -141,6 +164,11 @@ public class Peca
     private static void ValidarQuantidade(int quantidade)
     {
         if (quantidade <= 0) throw new RegraNegocioException("A quantidade deve ser maior que zero.");
+    }
+
+    private void GarantirAtiva()
+    {
+        if (!Ativo) throw new RegraNegocioException($"A peça {Codigo} está inativa e não pode ser vendida.");
     }
 
     private void GarantirDisponivel(int quantidade)

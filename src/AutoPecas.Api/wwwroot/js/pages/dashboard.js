@@ -35,7 +35,7 @@ function html(d) {
       <div class="card kpi"><div class="l">Valor em estoque (custo)</div><div class="v">${moeda(d.valorEmEstoque)}</div>
         <div class="d muted">${numero(d.skusAtivos)} SKUs · ${d.orcamentosAbertos} orçamento(s) reservando peças</div></div>
       <a class="card kpi link" href="#/estoque?status=Ruptura"><div class="l">Itens em ruptura</div><div class="v c-danger">${d.rupturas}</div>
-        <div class="d c-warn">+ ${d.abaixoMinimo} abaixo do mínimo</div></a>
+        <div class="d c-warn">+ ${d.abaixoMinimo} no mínimo ou abaixo</div></a>
       <a class="card kpi link" href="#/reposicao"><div class="l">Capital parado (&gt;180 dias)</div><div class="v c-warn">${moeda(d.capitalParado)}</div>
         <div class="d muted">${d.semGiro} itens sem giro</div></a>
     </div>

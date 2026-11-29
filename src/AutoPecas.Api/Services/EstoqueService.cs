@@ -7,7 +7,8 @@ namespace AutoPecas.Api.Services;
 /// <summary>Catálogo de peças, saldo, inventário e histórico de movimentações.</summary>
 public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
 {
-    public async Task<ListaPecasDto> ListarAsync(string? busca, StatusEstoque? status, string? categoria)
+    /// <param name="inativas">false (padrão): só peças ativas · true: só as inativas.</param>
+    public async Task<ListaPecasDto> ListarAsync(string? busca, StatusEstoque? status, string? categoria, bool inativas = false)
     {
         var agora = DateTime.Now;
         var query = db.Pecas.AsNoTracking().Include(p => p.Fornecedor).AsQueryable();
@@ -20,7 +21,7 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
                 query = query.Where(p =>
                     p.Codigo.ToLower().Contains(termo) ||
                     p.Descricao.ToLower().Contains(termo) ||
-                    p.Marca.ToLower().Contains(termo) ||
+                    p.Fabricante.ToLower().Contains(termo) ||
                     p.Aplicacao.ToLower().Contains(termo) ||
                     (p.CodigoFabricante != null && p.CodigoFabricante.ToLower().Contains(termo)));
             }
@@ -28,15 +29,18 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         if (!string.IsNullOrWhiteSpace(categoria))
             query = query.Where(p => p.Categoria.StartsWith(categoria));
 
-        var pecas = (await query.OrderBy(p => p.Codigo).ToListAsync()).Select(p => PecaDto.De(p, agora)).ToList();
+        var todas = (await query.OrderBy(p => p.Codigo).ToListAsync()).Select(p => PecaDto.De(p, agora)).ToList();
+        var ativas = todas.Where(p => p.Ativo).ToList();
 
         // O resumo considera a busca, mas não o filtro de status, para os contadores dos filtros fazerem sentido.
         var resumo = new ResumoEstoqueDto(
-            pecas.Count,
-            pecas.Count(p => p.Status == StatusEstoque.Ruptura),
-            pecas.Count(p => p.Status == StatusEstoque.AbaixoMinimo),
-            pecas.Count(p => p.Status == StatusEstoque.SemGiro));
+            ativas.Count,
+            ativas.Count(p => p.Status == StatusEstoque.Ruptura),
+            ativas.Count(p => p.Status == StatusEstoque.AbaixoMinimo),
+            ativas.Count(p => p.Status == StatusEstoque.SemGiro),
+            todas.Count - ativas.Count);
 
+        var pecas = inativas ? todas.Where(p => !p.Ativo).ToList() : ativas;
         if (status is not null) pecas = pecas.Where(p => p.Status == status).ToList();
         return new ListaPecasDto(pecas, resumo);
     }
@@ -53,7 +57,7 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         var desde = agora.AddDays(-30);
         var vendidas = await db.ItensVenda
             .Where(i => i.PecaId == id && i.Venda!.Status == StatusVenda.Finalizada && i.Venda.FinalizadaEm >= desde)
-            .SumAsync(i => (int?)i.Quantidade) ?? 0;
+            .SumAsync(i => (int?)(i.Quantidade - i.QuantidadeDevolvida)) ?? 0;
 
         decimal? cobertura = vendidas > 0 ? Math.Round(Math.Max(0, peca.Disponivel) / (vendidas / 30m), 1) : null;
         var margem = peca.PrecoVenda > 0 ? Math.Round((peca.PrecoVenda - peca.CustoMedio) / peca.PrecoVenda * 100, 1) : 0;
@@ -103,6 +107,23 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         return await ObterAsync(id);
     }
 
+    /// <summary>Inativa a peça (RF02): sai da venda e da reposição, mas mantém saldo e histórico.</summary>
+    public async Task<PecaDto> InativarAsync(int id)
+    {
+        var peca = await db.Pecas.FindAsync(id) ?? throw RegraNegocioException.NaoEncontrado("Peça não encontrada.");
+        peca.Inativar();
+        await db.SaveChangesAsync();
+        return await ObterAsync(id);
+    }
+
+    public async Task<PecaDto> ReativarAsync(int id)
+    {
+        var peca = await db.Pecas.FindAsync(id) ?? throw RegraNegocioException.NaoEncontrado("Peça não encontrada.");
+        peca.Reativar();
+        await db.SaveChangesAsync();
+        return await ObterAsync(id);
+    }
+
     public async Task<PecaDto> MovimentarManualAsync(int id, MovimentacaoManualRequest req)
     {
         var peca = await db.Pecas.FindAsync(id) ?? throw RegraNegocioException.NaoEncontrado("Peça não encontrada.");
@@ -131,9 +152,10 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         else if (tipoNorm is "saida" or "saída")
         {
             peca.RegistrarSaidaManual(req.Quantidade);
+            // Tipo próprio (Perda), para não se confundir com as saídas por venda na auditoria.
             db.Movimentacoes.Add(new Movimentacao
             {
-                Peca = peca, Tipo = TipoMovimentacao.Saida, Quantidade = -req.Quantidade, SaldoApos = peca.Saldo,
+                Peca = peca, Tipo = TipoMovimentacao.Perda, Quantidade = -req.Quantidade, SaldoApos = peca.Saldo,
                 Documento = doc, Descricao = desc, Usuario = usuario, Data = agora,
             });
         }
@@ -164,11 +186,16 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         return await ObterAsync(id);
     }
 
-    public async Task<List<MovimentacaoDto>> MovimentacoesAsync(int? pecaId, TipoMovimentacao? tipo, int limite)
+    /// <summary>Trilha de auditoria (RF09), com filtros por peça, tipo, período e usuário.</summary>
+    public async Task<List<MovimentacaoDto>> MovimentacoesAsync(
+        int? pecaId, TipoMovimentacao? tipo, int limite, DateTime? de = null, DateTime? ate = null, string? usuario = null)
     {
         var query = db.Movimentacoes.AsNoTracking();
         if (pecaId is not null) query = query.Where(m => m.PecaId == pecaId);
         if (tipo is not null) query = query.Where(m => m.Tipo == tipo);
+        if (de is DateTime inicio) query = query.Where(m => m.Data >= inicio.Date);
+        if (ate is DateTime fim) query = query.Where(m => m.Data < fim.Date.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(usuario)) query = query.Where(m => m.Usuario == usuario);
 
         return await query
             .OrderByDescending(m => m.Data).ThenByDescending(m => m.Id)
@@ -179,6 +206,9 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
                 m.Descricao, m.Usuario, m.PecaId, m.Peca!.Codigo, m.Peca.Descricao))
             .ToListAsync();
     }
+
+    public async Task<List<string>> UsuariosDoHistoricoAsync() =>
+        await db.Movimentacoes.Select(m => m.Usuario).Distinct().OrderBy(u => u).ToListAsync();
 
     private async Task<PecaDto> ObterAsync(int id)
     {
@@ -201,7 +231,7 @@ public class EstoqueService(AppDbContext db, ReposicaoService reposicao)
         p.CodigoFabricante = string.IsNullOrWhiteSpace(r.CodigoFabricante) ? null : r.CodigoFabricante.Trim();
         p.Descricao = r.Descricao.Trim();
         p.Categoria = r.Categoria?.Trim() ?? "";
-        p.Marca = r.Marca?.Trim() ?? "";
+        p.Fabricante = r.Fabricante?.Trim() ?? "";
         p.Aplicacao = r.Aplicacao?.Trim() ?? "";
         p.Localizacao = r.Localizacao?.Trim() ?? "";
         p.FornecedorId = r.FornecedorId;

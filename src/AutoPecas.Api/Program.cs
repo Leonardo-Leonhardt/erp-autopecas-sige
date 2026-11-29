@@ -23,6 +23,11 @@ builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UsuarioService>();
 builder.Services.AddScoped<CadastroParceiroService>();
+builder.Services.AddScoped<RelatorioService>();
+
+// Validade da reserva dos orçamentos (RF04) e rotina que libera as reservas vencidas a cada minuto.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Vendas").Get<RegrasVenda>() ?? new RegrasVenda());
+builder.Services.AddHostedService<ExpiracaoReservasService>();
 builder.Services.AddAutenticacao(builder.Configuration);
 
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -54,3 +59,6 @@ app.UseAuthorization();
 app.MapApi();
 
 app.Run();
+
+/// <summary>Exposto para os testes de integração.</summary>
+public partial class Program;

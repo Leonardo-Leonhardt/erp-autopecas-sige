@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ItemCompra> ItensCompra => Set<ItemCompra>();
     public DbSet<Movimentacao> Movimentacoes => Set<Movimentacao>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Devolucao> Devolucoes => Set<Devolucao>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -31,6 +32,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(p => p.Reservado);
             e.Property(p => p.CustoMedio);
             e.Property(p => p.UltimaVenda);
+            e.Property(p => p.Ativo);
             e.Property(p => p.Versao).IsConcurrencyToken();
             e.Ignore(p => p.Disponivel);
         });
@@ -39,8 +41,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
             e.HasMany(v => v.Itens).WithOne(i => i.Venda).HasForeignKey(i => i.VendaId);
+            e.HasMany(v => v.Devolucoes).WithOne(d => d.Venda).HasForeignKey(d => d.VendaId);
             e.HasIndex(v => v.FinalizadaEm);
+            e.Ignore(v => v.TotalLiquido);
         });
+
+        b.Entity<ItemVenda>(e => e.Ignore(i => i.QuantidadeLiquida));
 
         b.Entity<PedidoCompra>(e =>
         {

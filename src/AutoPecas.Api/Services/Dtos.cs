@@ -5,27 +5,27 @@ namespace AutoPecas.Api.Services;
 // ---------- Peças ----------
 
 public record PecaDto(
-    int Id, string Codigo, string? CodigoFabricante, string Descricao, string Categoria, string Marca,
+    int Id, string Codigo, string? CodigoFabricante, string Descricao, string Categoria, string Fabricante,
     string Aplicacao, string Localizacao, int? FornecedorId, string? Fornecedor, int? PrazoEntregaDias,
     int Saldo, int Reservado, int Disponivel, int EstoqueMinimo, int EstoqueMaximo,
-    decimal CustoMedio, decimal PrecoVenda, DateTime? UltimaVenda, StatusEstoque Status)
+    decimal CustoMedio, decimal PrecoVenda, DateTime? UltimaVenda, StatusEstoque Status, bool Ativo)
 {
     public static PecaDto De(Peca p, DateTime agora) => new(
-        p.Id, p.Codigo, p.CodigoFabricante, p.Descricao, p.Categoria, p.Marca,
+        p.Id, p.Codigo, p.CodigoFabricante, p.Descricao, p.Categoria, p.Fabricante,
         p.Aplicacao, p.Localizacao, p.FornecedorId, p.Fornecedor?.Nome, p.Fornecedor?.PrazoEntregaDias,
         p.Saldo, p.Reservado, p.Disponivel, p.EstoqueMinimo, p.EstoqueMaximo,
-        p.CustoMedio, p.PrecoVenda, p.UltimaVenda, p.StatusEm(agora));
+        p.CustoMedio, p.PrecoVenda, p.UltimaVenda, p.StatusEm(agora), p.Ativo);
 }
 
 public record PecaDetalheDto(
     PecaDto Peca, int VendidasUltimos30Dias, decimal? CoberturaDias, decimal MargemPercentual, string Curva);
 
 public record PecaRequest(
-    string Codigo, string? CodigoFabricante, string Descricao, string Categoria, string Marca,
+    string Codigo, string? CodigoFabricante, string Descricao, string Categoria, string Fabricante,
     string Aplicacao, string Localizacao, int? FornecedorId, int EstoqueMinimo, int EstoqueMaximo,
     decimal PrecoVenda, decimal CustoInicial, int SaldoInicial, string? Usuario);
 
-public record ResumoEstoqueDto(int Total, int Ruptura, int AbaixoMinimo, int SemGiro);
+public record ResumoEstoqueDto(int Total, int Ruptura, int AbaixoMinimo, int SemGiro, int Inativas);
 
 public record ListaPecasDto(List<PecaDto> Itens, ResumoEstoqueDto Resumo);
 
@@ -44,18 +44,28 @@ public record MovimentacaoManualRequest(
 
 public record ItemVendaRequest(int PecaId, int Quantidade);
 
+/// <param name="DescontoPercentual">Desconto da venda (RF05). Sem informar, vale o desconto padrão do cliente.</param>
 public record NovaVendaRequest(
-    int? ClienteId, string? FormaPagamento, string? Usuario, List<ItemVendaRequest>? Itens, bool Finalizar);
+    int? ClienteId, string? FormaPagamento, string? Usuario, List<ItemVendaRequest>? Itens, bool Finalizar,
+    decimal? DescontoPercentual = null);
 
 public record CancelarOuDevolverVendaRequest(string? Motivo, string? Usuario);
 
-public record ItemVendaDto(int PecaId, string Codigo, string Descricao, int Quantidade, decimal PrecoUnitario, decimal Subtotal);
+/// <summary>Devolução parcial: quais peças e quantas unidades voltam, e o motivo (RF07).</summary>
+public record DevolucaoRequest(List<ItemVendaRequest>? Itens, string? Motivo);
+
+public record ItemVendaDto(
+    int PecaId, string Codigo, string Descricao, int Quantidade, int QuantidadeDevolvida,
+    decimal PrecoUnitario, decimal Subtotal);
+
+public record DevolucaoDto(DateTime Data, string Usuario, string Motivo, int Unidades, decimal Valor);
 
 public record VendaDto(
     int Id, StatusVenda Status, DateTime CriadaEm, DateTime? FinalizadaEm, DateTime? CanceladaOuDevolvidaEm,
-    string? MotivoCancelamentoDevolucao, int? ClienteId, string Cliente,
-    string Vendedor, string FormaPagamento, decimal Subtotal, decimal Desconto, decimal Total,
-    List<ItemVendaDto> Itens);
+    string? MotivoCancelamentoDevolucao, DateTime? ReservaExpiraEm, int? ClienteId, string Cliente,
+    string Vendedor, string FormaPagamento, decimal Subtotal, decimal DescontoPercentual, decimal Desconto,
+    decimal Total, decimal ValorDevolvido, decimal TotalLiquido,
+    List<ItemVendaDto> Itens, List<DevolucaoDto> Devolucoes);
 
 // ---------- Clientes e Fornecedores (RF11) ----------
 
@@ -140,3 +150,22 @@ public record NovoUsuarioRequest(string? Nome, string? Login, PerfilUsuario Perf
 public record AtualizarUsuarioRequest(string? Nome, PerfilUsuario Perfil, bool Ativo);
 
 public record RedefinirSenhaRequest(string? NovaSenha);
+
+// ---------- Relatórios (RF10) ----------
+
+public record AgrupamentoDto(string Chave, int Vendas, decimal Valor);
+
+public record ResumoVendasDto(
+    int QtdVendas, decimal FaturamentoBruto, decimal Descontos, decimal Devolucoes, decimal FaturamentoLiquido,
+    decimal CustoMercadorias, decimal LucroBruto, decimal MargemPercentual, decimal TicketMedio,
+    int Devolvidas, List<SerieDiaDto> PorDia, List<AgrupamentoDto> PorPagamento, List<AgrupamentoDto> PorVendedor);
+
+public record GiroPecaDto(
+    int PecaId, string Codigo, string Descricao, string Categoria, int Vendidas, decimal Receita, int Saldo,
+    decimal ValorEmEstoque, int? DiasSemVenda);
+
+public record CategoriaEstoqueDto(string Categoria, int Skus, int Unidades, decimal ValorCusto, decimal ValorVenda);
+
+public record RelatorioDto(
+    DateTime De, DateTime Ate, ResumoVendasDto Vendas, List<GiroPecaDto> MaiorGiro, List<GiroPecaDto> BaixaRotatividade,
+    List<CategoriaEstoqueDto> EstoqueValorizado);

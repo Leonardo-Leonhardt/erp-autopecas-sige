@@ -40,7 +40,7 @@ export async function render(ctx) {
     const porId = new Map(lista.map((c) => [c.id, c]));
     $('#tabela').querySelectorAll('[data-editar]').forEach((btn) => {
       btn.onclick = async () => {
-        if (await modalCliente(porId.get(Number(btn.dataset.editar)))) carregar();
+        if (await modalCliente(porId.get(Number(btn.dataset.editar)), ctx.ehGestor)) carregar();
       };
     });
   };
@@ -53,14 +53,15 @@ export async function render(ctx) {
   });
 
   document.getElementById('novo-cliente').onclick = async () => {
-    if (await modalCliente()) carregar();
+    if (await modalCliente(null, ctx.ehGestor)) carregar();
   };
 
   await carregar();
   return () => clearTimeout(timer);
 }
 
-function modalCliente(cliente = null) {
+// O desconto padrão só é editável pelo Gestor (a API também bloqueia): vale em toda venda do cliente.
+function modalCliente(cliente = null, gestor = false) {
   const v = (campo, padrao = '') => esc(cliente?.[campo] ?? padrao);
   return formularioModal({
     titulo: cliente ? `Editar cliente · ${cliente.nome}` : 'Novo cliente',
@@ -76,7 +77,7 @@ function modalCliente(cliente = null) {
         <div class="field"><label for="c-email">E-mail</label>
           <input class="input" id="c-email" name="email" type="email" value="${v('email')}"></div>
         <div class="field"><label for="c-desc">Desconto padrão (%)</label>
-          <input class="input" id="c-desc" name="descontoPercentual" type="number" min="0" max="100" step="0.5" value="${v('descontoPercentual', 0)}"></div>
+          <input class="input" id="c-desc" name="descontoPercentual" type="number" min="0" max="30" step="0.5" value="${v('descontoPercentual', 0)}" ${gestor ? '' : 'readonly title="Só o gestor define o desconto padrão"'}></div>
         <div class="field span2"><label for="c-end">Endereço</label>
           <input class="input" id="c-end" name="endereco" placeholder="Rua, número, bairro, cidade/UF" value="${v('endereco')}"></div>
         ${cliente ? `<label class="check span2"><input type="checkbox" name="ativo" ${cliente.ativo ? 'checked' : ''}> Cliente ativo para novas vendas</label>` : ''}
